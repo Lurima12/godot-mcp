@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.whl
+
+# MCPB staging
+.mcpb-build/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Local environment and secrets
+.env
+.env.*
+*.token
+*.pem
+*.key
+live.json
+headless.json
+headless.ready
