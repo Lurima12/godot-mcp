@@ -2,10 +2,10 @@
 
 ```
 STATE
-milestone:      M3 release verification  updated: 2026-12-29  by: agent
-done:           M0; M1 24-tool server (stdio/HTTP); M2 Godot headless+live bridges, installer, doctor; PCK export; 20 tests green; README/docs/.mcpb/CI; clean uvx+pipx; bundle e2e
-in flight:      final push, GitHub release v0.1.0 upload, CI run check
-next:           publish release assets, record CI + release URLs in final checkpoint commit
+milestone:      M3 complete — v0.1.0 shipped  updated: 2026-12-29  by: agent
+done:           M0-M3: 24 tools; live+headless bridges; installer/doctor; PCK export; 20 tests; README/docs/.mcpb; clean uvx+pipx; bundle e2e; release v0.1.0; CI green
+in flight:      none
+next:           none — ship future work from GitHub issues
 blocked by:     none
 ```
 
@@ -23,7 +23,7 @@ GitHub repository `Lurima12/godot-mcp`.
 | M0 | Spec pack, local repo, private GitHub repo, initial checkpoint | done 2026-12-29 (`checkpoint-v0.0.1`) |
 | M1 | Python package + MCP server (stdio, HTTP auth) + unit tests, no app bridge yet | done 2026-12-29 (`checkpoint-v0.1.0-rc.1`) |
 | M2 | Godot bridges + tools + real-app headless/live tests + installer/doctor | done 2026-12-29 (same checkpoint) |
-| M3 | `.mcpb`, README/docs, issue templates, CI, clean-install + release verification | verification passed locally; publish in flight |
+| M3 | `.mcpb`, README/docs, issue templates, CI, clean-install + release verification | done 2026-12-29 (`checkpoint-v0.1.0`; [release v0.1.0](https://github.com/Lurima12/godot-mcp/releases/tag/v0.1.0)) |
 
 ## Key decisions
 
@@ -65,7 +65,9 @@ GitHub repository `Lurima12/godot-mcp`.
 | 2026-12-29 | Clean uvx e2e (GitHub) | `uvx --from git+https://github.com/Lurima12/godot-mcp.git godot-mcp` via MCP stdio | 24 tools; project/scene/node/script/execute/save/render PNG 160×90 all passed from a clean uv cache |
 | 2026-12-29 | MCPB | `bash scripts/build-dist.sh`; `mcpb unpack`; `uv run ... server.py --version` | manifest valid; 63K `.mcpb`; unpacked entry prints `godot-mcp 0.1.0` |
 | 2026-12-29 | MCPB e2e (headless) | MCP stdio via `uv run --directory <unpacked> server.py` | create project, scene, node, execute GDScript, render 160×90 PNG all passed from bundle |
-| 2026-12-29 | Clean install (GitHub) | `bash scripts/clean-install-check.sh` | clean uvx cache + clean pipx venv both print `godot-mcp 0.1.0` (re-run after final push) |
+| 2026-12-29 | Clean install (GitHub) | `bash scripts/clean-install-check.sh` at `4054222` | clean uvx cache + clean pipx venv both print `godot-mcp 0.1.0` |
+| 2026-12-29 | Release v0.1.0 | `gh release create v0.1.0 dist/*` | assets: `godot-mcp.mcpb` (63,961 B), wheel (47,710 B), sdist (58,943 B) at https://github.com/Lurima12/godot-mcp/releases/tag/v0.1.0 |
+| 2026-12-29 | GitHub Actions CI | run 52518293955 on code commit `061f59d` | success (ruff, checkpoint gate, 18 unit tests on Python 3.12) |
 
 ## Assumptions
 

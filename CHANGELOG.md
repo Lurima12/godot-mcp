@@ -36,6 +36,13 @@ SemVer and documentation/checkpoint entries use ISO dates.
   and inspected), `scripts/build-dist.sh`, `scripts/clean-install-check.sh`.
 
 ### Added (M3, 2026-12-29)
+- GitHub release `v0.1.0` with `godot-mcp.mcpb`, wheel, and sdist:
+  https://github.com/Lurima12/godot-mcp/releases/tag/v0.1.0
+- Verified clean installs from GitHub with a clean uv cache and pipx venv,
+  clean-uvx MCP stdio end-to-end workflow, and an unpacked MCPB bundle workflow.
+- CI fixes: `uv venv --clear` because the uv setup action pre-creates `.venv`;
+  fake-bridge test event renamed from `_stop` to `_stop_event` so it does not
+  shadow `threading.Thread._stop` on Python 3.12.
 - `godot_export_project(..., pack_only=true)`: real `.pck` export via Godot's
   `--export-pack`, which works without export templates. Missing `output_path`
   defaults to the preset's `export_path` with a `.pck` suffix (or
