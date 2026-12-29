@@ -5,6 +5,7 @@ import stat
 
 import pytest
 
+from godot_mcp import config as config_module
 from godot_mcp.config import Config
 from godot_mcp.errors import GodotMcpError
 from godot_mcp.files import atomic_write_text, ensure_token, read_token
@@ -15,7 +16,8 @@ def test_config_defaults_and_paths(tmp_path, monkeypatch):
         if key.startswith("GODOT_MCP_"):
             monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("GODOT_MCP_CONFIG_DIR", str(tmp_path / "cfg"))
-    monkeypatch.setenv("GODOT_MCP_RUNTIME", "flatpak")  # no Flatpak/native Godot needed on CI
+    monkeypatch.setenv("GODOT_MCP_RUNTIME", "flatpak")
+    monkeypatch.setattr(config_module, "flatpak_app_installed", lambda app: True)  # no Flatpak install needed on CI
     cfg = Config.from_env()
     assert cfg.backend == "auto"
     assert cfg.flatpak_app == "org.godotengine.Godot"
