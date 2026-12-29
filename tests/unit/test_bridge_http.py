@@ -118,7 +118,7 @@ def test_bridge_client_success_errors_and_timeouts(fake_bridge):
             client.request("fail")
         assert excinfo.value.code == "boom"
         with pytest.raises(GodotMcpError) as excinfo:
-            client.request("ping") if False else BridgeClient(server.port, "b" * 64).request("ping")
+            BridgeClient(server.port, "b" * 64).request("ping")
         assert excinfo.value.code == "unauthorized"
         with pytest.raises(GodotMcpError) as excinfo:
             client.request("slow", timeout=0.1)
@@ -232,7 +232,7 @@ def test_http_streamable_server_auth_and_mcp_client(tmp_path):
         token = (cfg_dir / "http.token").read_text().strip()
         assert len(token) == 64
         assert (cfg_dir / "http.token").stat().st_mode & 0o077 == 0
-        assert "127.0.0.1" in log_path.read_text(errors="replace") or True
+        assert "godot-mcp Streamable HTTP MCP" in log_path.read_text(errors="replace")
 
         async def check():
             async with httpx2.AsyncClient(timeout=5) as client:

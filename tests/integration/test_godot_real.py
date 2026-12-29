@@ -237,16 +237,25 @@ def test_headless_full_workflow(manager, home_tmp):
     (project / "export_presets.cfg").write_text(EXPORT_PRESET, encoding="utf-8")
     presets = operations.list_export_presets(manager, "headless")
     assert presets["count"] == 1 and presets["presets"][0]["name"] == "Linux"
+    packed = operations.export_project(
+        manager, preset_name=None, output_path=None, debug=False, pack_only=True, timeout_seconds=120, backend="headless"
+    )
+    pck_path = Path(packed["output_path"])
+    assert packed["pack_only"] is True and packed["preset"] == "Linux"
+    assert pck_path == (project / "build" / "game.pck").resolve()
+    assert pck_path.exists() and pck_path.stat().st_size > 0
+    assert pck_path.read_bytes()[:4] == b"GDPC"  # Godot 4 PCK magic; a real export succeeded without templates
     try:
+        exported = None
+        # If the user has export templates installed, a full binary export succeeds; otherwise Godot's message must mention templates.
         exported = operations.export_project(
-            manager, preset_name=None, output_path=None, debug=False, timeout_seconds=120, backend="headless"
+            manager, preset_name="Linux", output_path="build/game.x86_64", debug=False, timeout_seconds=180, backend="headless"
         )
-        assert Path(exported["output_path"]).exists()
     except GodotMcpError as exc:
-        # Export templates are optional and large; the tool must surface Godot's own message clearly.
-        assert exc.code == "export_failed"
         detail = str((exc.details or {}).get("output", "")).lower()
-        assert "template" in detail
+        assert exc.code == "export_failed" and "template" in detail
+    else:
+        assert exported is not None and Path(exported["output_path"]).exists()
 
     deleted = resolved.request("node.delete", {"node_path": "Player"})
     assert deleted["deleted"] == "Player"

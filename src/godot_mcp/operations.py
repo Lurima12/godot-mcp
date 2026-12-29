@@ -385,12 +385,15 @@ def export_project(
     preset_name: str | None,
     output_path: str | None,
     debug: bool,
+    pack_only: bool = False,
     timeout_seconds: float,
     backend: str,
 ) -> dict[str, Any]:
     resolved = manager.resolve(backend)
     root = resolved.project
     timeout = _bounded_seconds(timeout_seconds, "timeout_seconds", 1, 3600)
+    if debug and pack_only:
+        raise GodotMcpError("invalid_params", "debug and pack_only cannot both be true")
     presets = parse_export_presets(root)
     if not presets:
         raise GodotMcpError(
@@ -416,7 +419,21 @@ def export_project(
             details={"available_presets": [preset["name"] for preset in presets]},
         )
     saved = _save_before_change(resolved)
-    if output_path:
+    if pack_only:
+        if output_path:
+            output = resolve_output_path(root, output_path, manager.config)
+            if output.suffix == "":
+                output = output.with_suffix(".pck")
+            elif output.suffix.lower() != ".pck":
+                raise GodotMcpError("invalid_path", f"pack_only output must end with .pck, got: {output_path}")
+        elif preset.get("export_path"):
+            preset_output = Path(str(preset["export_path"]))
+            if preset_output.suffix.lower() != ".pck":
+                preset_output = preset_output.with_suffix(".pck")
+            output = resolve_output_path(root, str(preset_output), manager.config)
+        else:
+            output = resolve_output_path(root, "build/game.pck", manager.config)
+    elif output_path:
         output = resolve_output_path(root, output_path, manager.config)
     elif preset.get("export_path"):
         output = resolve_output_path(root, str(preset["export_path"]), manager.config)
@@ -429,7 +446,7 @@ def export_project(
         output.unlink()
     except FileNotFoundError:
         pass
-    flag = "--export-debug" if debug else "--export-release"
+    flag = "--export-pack" if pack_only else ("--export-debug" if debug else "--export-release")
     args = ["--headless", "--path", str(root), flag, preset["name"], str(output)]
     cmd, env = manager.config.build_command(args, extra_env=manager.config.bridge_extra_env())
     proc = run_process(cmd, env, timeout, cwd=root)
@@ -438,13 +455,21 @@ def export_project(
             reason = f"timed out after {timeout:g}s"
         elif proc.exit_code != 0:
             reason = f"exited with code {proc.exit_code}"
+        elif pack_only:
+            reason = "finished without producing the .pck file"
         else:
             reason = "finished without producing the output file (are export templates installed?)"
+        hint = None
+        if not pack_only:
+            hint = (
+                "Install matching Godot export templates (Editor > Manage Export Templates) if the log says "
+                "they are missing, or use pack_only=true to export a .pck without templates."
+            )
         raise GodotMcpError(
             "export_failed",
             f"Godot export of preset {preset['name']!r} {reason}.",
-            hint="Install matching Godot export templates (Editor > Manage Export Templates) if the log says they are missing.",
-            details={"output": proc.output, "preset": preset["name"], "timed_out": proc.timed_out},
+            hint=hint,
+            details={"output": proc.output, "preset": preset["name"], "timed_out": proc.timed_out, "pack_only": pack_only},
         )
     return {
         "backend": resolved.mode,
@@ -452,6 +477,7 @@ def export_project(
         "preset": preset["name"],
         "platform": preset["platform"],
         "debug": debug,
+        "pack_only": pack_only,
         "output_path": str(output),
         "size_bytes": output.stat().st_size,
         "exit_code": proc.exit_code,

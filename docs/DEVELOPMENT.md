@@ -145,9 +145,11 @@ tests, ruff, and the check-only gate on pushes and pull requests.
 - Tested only against Godot 4.8 Flatpak on Linux/Wayland/X11. Godot 4.x
   versions with the same `EditorInterface`/`TCPServer`/`JSON` APIs are likely
   compatible but unverified.
-- Export success depends on matching Godot export templates being installed;
-  the repository does not download them. The export tool and its error path
-  were tested, including Godot's missing-template message.
+- A full release/debug binary export depends on matching Godot export templates
+  being installed; the repository does not download them (the 4.8 template
+  archive is about 1.3 GB). A real `--export-pack` PCK export is verified in
+  the integration suite (GDPC magic checked); the full binary path is verified
+  through Godot's invocation and its missing-template error on the test machine.
 - A live editor and a headless session can edit different projects at once;
   the live editor wins in `auto`. Pass `backend="headless"` for project work
   that must not touch the editor.

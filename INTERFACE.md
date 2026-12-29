@@ -62,7 +62,7 @@ and omitted from the rows below.
 | `godot_run_project` | `scene?`, `timeout_seconds=15`, `display="headless"` | Runs the project/scene, returns exit code, output, timeout flag. |
 | `godot_render_scene` | `output_path`, `scene?`, `width=1152`, `height=648`, `frames=3`, `timeout_seconds=30` | Renders a frame to PNG in a temporary windowed Godot process; returns image dimensions. |
 | `godot_list_export_presets` | — | Presets parsed from `export_presets.cfg`. |
-| `godot_export_project` | `preset_name?`, `output_path?`, `debug=False`, `timeout_seconds=300` | Runs Godot's exporter and returns exit code and output. |
+| `godot_export_project` | `preset_name?`, `output_path?`, `debug=False`, `pack_only=False`, `timeout_seconds=300` | Runs Godot's exporter and returns exit code and output. `pack_only=true` exports a `.pck` resource pack without needing export templates; release/debug binaries need matching templates. |
 | `godot_execute_script` | `code`, `timeout_seconds=30` | Runs GDScript fallback in the backend; returns `result` (JSON-converted). |
 
 Paths inside the project are project-relative (`res://` accepted and normalized);

@@ -12,7 +12,7 @@ measured.
 | C2 MCP stdio | Official MCP client lists ≥ 20 `godot_*` tools and calls `godot_get_state` over stdio. |
 | C3 MCP HTTP | Streamable HTTP at `/mcp` works with bearer token; missing/wrong token returns HTTP 401 without reaching tools; default bind is `127.0.0.1`. |
 | C4 Security files | `live.token`, `headless.token`, `http.token` are created with mode `0600`; discovery JSON contains no token; logs tested contain no token. |
-| C5 Headless live test | Against Flatpak Godot 4.8: create/open project, create scene, add/set/delete nodes, save, reopen, write/attach/execute script, run project, render PNG, list export presets. |
+| C5 Headless live test | Against Flatpak Godot 4.8: create/open project, create scene, add/set/delete nodes, save, reopen, write/attach/execute script, run project, import an SVG, render PNG, list export presets, export a real `.pck` (GDPC magic), and verify the binary-export success-or-missing-template path. |
 | C6 Live GUI test | Against a running Godot 4.8 Flatpak editor with installed plugin: state ping, scene create/open, node add/set/delete, script write/execute, save; auto mode prefers live. |
 | C7 Fallback | Killing/closing the live editor makes `auto` fall back to headless; explicit `live` returns an error mentioning how to start it. |
 | C8 Docs | README contains the seven sections in the required order; tool list lives in `docs/TOOLS.md`; issue templates exist. |

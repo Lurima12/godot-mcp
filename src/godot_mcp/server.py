@@ -290,10 +290,15 @@ def create_server(config: Config | None = None, manager: BackendManager | None =
         preset_name: str | None = None,
         output_path: str | None = None,
         debug: bool = False,
+        pack_only: bool = False,
         timeout_seconds: float = 300,
         backend: BackendMode = "auto",
     ) -> dict[str, Any]:
-        """Export the project with a configured preset (auto-selected when only one exists). Requires matching export templates."""
+        """Export the project with a configured preset (auto-selected when only one exists).
+
+        A release/debug binary needs matching export templates. Set pack_only=true to export just a .pck
+        resource pack, which Godot can build without templates.
+        """
 
         def run():
             return operations.export_project(
@@ -301,6 +306,7 @@ def create_server(config: Config | None = None, manager: BackendManager | None =
                 preset_name=preset_name,
                 output_path=output_path,
                 debug=debug,
+                pack_only=pack_only,
                 timeout_seconds=timeout_seconds,
                 backend=backend,
             )

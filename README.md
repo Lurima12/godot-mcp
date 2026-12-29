@@ -50,9 +50,10 @@ Things you can ask your assistant:
 - [`uv`](https://docs.astral.sh/uv/) (recommended, installs Python for you) or
   [`pipx`](https://pipx.pypa.io/) with Python 3.11 or newer.
 - For live editor control: a graphical desktop session.
-- For exporting: Godot's matching **export templates** and an export preset in
-  your project (`Project > Export`). Rendering a frame opens a short-lived
-  Godot window, so it needs a working display.
+- For exporting: an export preset in your project (`Project > Export`). A full
+  Linux/desktop/etc. binary also needs Godot's matching **export templates**;
+  a pack-only export (`.pck`) works without templates. Rendering a frame opens
+  a short-lived Godot window, so it needs a working display.
 
 This repository is private. Sign in to GitHub once with `gh auth login`
 (choose HTTPS) so `uvx`, `pipx`, and `git` can read it.
@@ -229,7 +230,7 @@ godot-mcp serve --transport http --host 127.0.0.1 --port 8765
 | `project_mismatch` | Your Godot editor has a different project open than the path requested. Open that project in Godot, or ask the assistant to use `backend="headless"`. |
 | Headless project will not start | Check `~/.config/godot-mcp/headless.log`. Make sure the project folder contains `project.godot` and is under your home directory. |
 | Render fails | Rendering needs a graphical display (it opens a brief Godot window) and an output path under your home directory. Check the error text for Godot's message. |
-| Export fails with "No export template found" | In Godot open `Editor > Manage Export Templates` and install the templates matching your Godot version (4.8). The project also needs a preset in `export_presets.cfg` (`Project > Export`). |
+| Export fails with "No export template found" | In Godot open `Editor > Manage Export Templates` and install the templates matching your Godot version (4.8); the project also needs a preset in `export_presets.cfg` (`Project > Export`). Or ask the assistant for a **pack-only** export (`pack_only=true`), which produces a `.pck` without templates. |
 | GDScript compile failed | The dynamic script has a syntax error. The message includes Godot's error code; check the editor Output panel or `headless.log`. In live mode, methods on attached non-`@tool` scripts do not run inside the editor. |
 | Token permission error | Run `godot-mcp install-bridge --project <your-project>` to repair `live.token`, or `chmod 600 ~/.config/godot-mcp/http.token`. |
 | HTTP client gets `401 Unauthorized` | Send `Authorization: Bearer <token>`, using the token from `~/.config/godot-mcp/http.token` (or `GODOT_MCP_HTTP_TOKEN`). |

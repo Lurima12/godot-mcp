@@ -6,6 +6,8 @@ SemVer and documentation/checkpoint entries use ISO dates.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-29
+
 ### Added
 - 2026-12-29: Initial spec pack (`AGENTS.md`, `INTERFACE.md`, `ARCHITECTURE.md`,
   `CRITERIA.md`, `PROGRESS.md`, `CHANGELOG.md`, MIT license, `.gitignore`).
@@ -33,9 +35,17 @@ SemVer and documentation/checkpoint entries use ISO dates.
   CI workflow, `manifest.json` + `server.py` MCPB `uv` runtime bundle (built
   and inspected), `scripts/build-dist.sh`, `scripts/clean-install-check.sh`.
 
-### Known limitations (M2)
-- Export templates are not installed on the build machine, so the exporter is
-  verified through its invocation and clear missing-template error, not a
-  successful exported binary.
+### Added (M3, 2026-12-29)
+- `godot_export_project(..., pack_only=true)`: real `.pck` export via Godot's
+  `--export-pack`, which works without export templates. Missing `output_path`
+  defaults to the preset's `export_path` with a `.pck` suffix (or
+  `build/game.pck`); `debug` and `pack_only` are mutually exclusive. Integration
+  test verifies the exported PCK magic (`GDPC`). Docs/README now point to
+  pack-only as the template-free export option.
+
+### Known limitations (M2/M3)
+- A full release/debug binary export needs matching export templates, which are
+  not installed on the build machine; that path is verified through its
+  invocation and clear missing-template error. PCK export is fully verified.
 - Render opens a short Godot window because the headless display driver cannot
   read back a viewport image.

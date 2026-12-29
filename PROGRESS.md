@@ -2,10 +2,10 @@
 
 ```
 STATE
-milestone:      M3 packaging/release  updated: 2026-12-29  by: agent
-done:           M0; M1 server (24 tools, stdio, HTTP auth); M2 Godot headless+live bridges, installer, doctor; 20 tests green; docs + .mcpb + CI written
-in flight:      M1+M2 checkpoint push, then clean-install/release verification from GitHub
-next:           push checkpoint-v0.1.0-rc.1, run scripts/clean-install-check.sh, publish release assets
+milestone:      M3 release verification  updated: 2026-12-29  by: agent
+done:           M0; M1 24-tool server (stdio/HTTP); M2 Godot headless+live bridges, installer, doctor; PCK export; 20 tests green; README/docs/.mcpb/CI; clean uvx+pipx; bundle e2e
+in flight:      final push, GitHub release v0.1.0 upload, CI run check
+next:           publish release assets, record CI + release URLs in final checkpoint commit
 blocked by:     none
 ```
 
@@ -23,7 +23,7 @@ GitHub repository `Lurima12/godot-mcp`.
 | M0 | Spec pack, local repo, private GitHub repo, initial checkpoint | done 2026-12-29 (`checkpoint-v0.0.1`) |
 | M1 | Python package + MCP server (stdio, HTTP auth) + unit tests, no app bridge yet | done 2026-12-29 (`checkpoint-v0.1.0-rc.1`) |
 | M2 | Godot bridges + tools + real-app headless/live tests + installer/doctor | done 2026-12-29 (same checkpoint) |
-| M3 | `.mcpb`, README/docs, issue templates, CI, clean-install + release verification | in progress |
+| M3 | `.mcpb`, README/docs, issue templates, CI, clean-install + release verification | verification passed locally; publish in flight |
 
 ## Key decisions
 
@@ -61,7 +61,11 @@ GitHub repository `Lurima12/godot-mcp`.
 | 2026-12-29 | Headless e2e via MCP stdio | official MCP `Client` against `.venv/bin/godot-mcp` | 24 tools; project/scene/nodes/scripts/execute/run/render/import/export error path OK |
 | 2026-12-29 | Live GUI + fallback | `test_live_gui_and_auto_fallback` | live state/create/node/script/save passed; explicit live error + auto headless fallback after editor stop passed |
 | 2026-12-29 | HTTP auth | `test_http_streamable_server_auth_and_mcp_client` | 401 without/wrong token, Host check rejects rebinding, MCP client lists 24 tools, logs contain no token |
-| 2026-12-29 | MCPB | `bash scripts/build-dist.sh` | manifest valid; 60K `.mcpb` packed; unpacked `uv run ... server.py --version` prints `godot-mcp 0.1.0` |
+| 2026-12-29 | PCK export | `test_headless_full_workflow` via `pack_only=true` | `build/game.pck` created, magic `GDPC`, size > 0; binary export path reports Godot's missing-template message |
+| 2026-12-29 | Clean uvx e2e (GitHub) | `uvx --from git+https://github.com/Lurima12/godot-mcp.git godot-mcp` via MCP stdio | 24 tools; project/scene/node/script/execute/save/render PNG 160×90 all passed from a clean uv cache |
+| 2026-12-29 | MCPB | `bash scripts/build-dist.sh`; `mcpb unpack`; `uv run ... server.py --version` | manifest valid; 63K `.mcpb`; unpacked entry prints `godot-mcp 0.1.0` |
+| 2026-12-29 | MCPB e2e (headless) | MCP stdio via `uv run --directory <unpacked> server.py` | create project, scene, node, execute GDScript, render 160×90 PNG all passed from bundle |
+| 2026-12-29 | Clean install (GitHub) | `bash scripts/clean-install-check.sh` | clean uvx cache + clean pipx venv both print `godot-mcp 0.1.0` (re-run after final push) |
 
 ## Assumptions
 
@@ -77,11 +81,11 @@ None blocking. Future decisions `D1..D4` are tracked in `ARCHITECTURE.md`.
 
 ## Known issues
 
-- Successful export was not observed on this machine because matching Godot 4.8
-  export templates are not installed (`export_templates` folder is empty). The
-  exporter is invoked, its output is captured, and the clear missing-template
-  failure is verified. Install templates or download the 1.3 GB TPZ to verify a
-  full build.
+- A successful **full binary** export was not observed on this machine because
+  matching Godot 4.8 export templates are not installed (`export_templates`
+  folder is empty; TPZ is 1.3 GB). Binary export invokes Godot's exporter,
+  captures its output, and reports the clear missing-template failure. A real
+  **PCK export** via `pack_only=true` succeeds and is verified (`GDPC` magic).
 - No live-editor undo integration; `godot_execute_script` cannot catch GDScript
   runtime errors (they go to Godot's log and return `result: null`).
 
@@ -90,7 +94,7 @@ None blocking. Future decisions `D1..D4` are tracked in `ARCHITECTURE.md`.
 | Item | Value | Date |
 |---|---|---|
 | Headless bridge ready time | 0.664 s (first test project start) | 2026-12-29 |
-| Unit + integration suite duration | 38.45 s (20 tests; real Flatpak, live GUI window) | 2026-12-29 |
+| Unit + integration suite duration | 38.45 s initial; 43.52 s after PCK export test (20 tests; real Flatpak, live GUI window) | 2026-12-29 |
 | Integration suite only | 30.46 s (2 tests) | 2026-12-29 |
 | Render 320×180, Forward+ | 320×180 PNG, exit 0, under 30 s timeout | 2026-12-29 |
 
