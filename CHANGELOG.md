@@ -34,6 +34,13 @@ SemVer and documentation/checkpoint entries use ISO dates.
 - Tests: 26 unit + 3 integration (29 total), all passing. `doctor` unchanged in
   shape except headless list `ready_files`.
 
+### Release (2026-12-29)
+- GitHub release `v0.3.0` with `godot-mcp.mcpb`, wheel, and sdist:
+  https://github.com/Lurima12/godot-mcp/releases/tag/v0.3.0
+- Clean uvx/pipx installs print `godot-mcp 0.3.0`; unpacked `.mcpb` entry prints
+  0.3.0; CI run 52551147857 (Python 3.12, 26 unit tests + ruff + gate) passed on
+  code commit `f913e04`.
+
 ### Known limitations (0.3.0)
 - Live bridge node edits are still not added to Godot's editor Undo/Redo stack;
   `godot_backup_project` and git are the recovery path.

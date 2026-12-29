@@ -2,10 +2,10 @@
 
 ```
 STATE
-milestone:      v0.3.0 Gelombang 2–3 + CR-2  updated: 2026-12-29  by: agent
-done:           gamescope virtual render verified; GDScript Logger errors captured; backup tool; per-session headless isolation; 29 tests pass; docs updated
-in flight:      final build, checkpoint-v0.3.0 push, release v0.3.0, CI
-next:           build dist, verify clean install + bundles, publish v0.3.0, check CI
+milestone:      v0.3.0 shipped (Gelombang 2–3 + CR-2)  updated: 2026-12-29  by: agent
+done:           gamescope virtual render; GDScript Logger capture; backup zip; per-session headless isolation; 29 tests; clean uvx/pipx; release v0.3.0; CI green
+in flight:      none
+next:           none — remaining known limitations documented (Godot live undo, full 1.35 GB template archive, non-Linux exports)
 blocked by:     none
 ```
 
@@ -79,6 +79,9 @@ GitHub repository `Lurima12/godot-mcp`.
 | 2026-12-29 | GDScript runtime error capture (CR-2) | integration test `script.execute` with null property access | `result: null`, `errors` entry `Invalid access to property or key 'some_property' ...`; compile error text included |
 | 2026-12-29 | Backup + session isolation (CR-2) | integration tests | backup zip contains project/scene, excludes `.godot`; two managers sharing config dir → two `headless-<id>.ready`, independent scenes, closing one keeps the other alive |
 | 2026-12-29 | Full suite 0.3.0 | `.venv/bin/python -m pytest tests/unit tests/integration -q` | 29 passed in 52.22 s; ruff clean |
+| 2026-12-29 | Clean install 0.3.0 | `scripts/clean-install-check.sh` at `f913e04` | clean uvx cache + pipx venv print `godot-mcp 0.3.0`; unpacked `.mcpb` entry prints 0.3.0 |
+| 2026-12-29 | Release v0.3.0 | `gh release create v0.3.0 dist/*` | `godot-mcp.mcpb`, `godot_mcp-0.3.0-py3-none-any.whl`, sdist at https://github.com/Lurima12/godot-mcp/releases/tag/v0.3.0 |
+| 2026-12-29 | GitHub Actions CI 0.3.0 | run 52551147857 on code commit `f913e04` | success (ruff, checkpoint gate, 26 unit tests on Python 3.12) |
 
 ## Assumptions
 
