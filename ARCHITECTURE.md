@@ -1,7 +1,7 @@
 # ARCHITECTURE.md — how godot-mcp is built
 
-Status: proposed structure to confirm during M1; update this file in the same
-change as any structural edit.
+Status: implemented through M2 (2026-12-29); update this file in the same change
+as any structural edit.
 
 ## Components
 
@@ -24,19 +24,20 @@ MCP client ──HTTP───┤ (bearer auth, optional remote via reverse prox
         └──── same bridge_actions.gd handlers ────┘
 ```
 
-## Repository layout (suggested, to confirm)
+## Repository layout (implemented)
 
 ```
-pyproject.toml, manifest.json, server.py   # package, MCPB bundle, entry shim
+pyproject.toml, manifest.json, server.py, .mcpbignore   # package, MCPB bundle, shim
 src/godot_mcp/
-  cli.py, config.py, server.py, http.py
-  bridge.py, backends.py, processes.py
+  cli.py, config.py, server.py, http.py, errors.py
+  bridge.py, backends.py, operations.py, projects.py, files.py
   install.py, doctor.py
-  bridge/plugin.cfg, plugin.gd, bridge_actions.gd, headless_main.gd
+  bridge/plugin.cfg, plugin.gd, bridge_server.gd, bridge_actions.gd,
+         headless_main.gd, capture_main.gd
 tests/unit/, tests/integration/
-scripts/checkpoint.py, build-dist.sh
+scripts/checkpoint.py, build-dist.sh, clean-install-check.sh
 docs/TOOLS.md, docs/DEVELOPMENT.md
-.github/ISSUE_TEMPLATE/, workflows/
+.github/ISSUE_TEMPLATE/, workflows/ci.yml
 ```
 
 ## Files and paths
@@ -76,15 +77,17 @@ One request per TCP connection, one JSON line each way, UTF-8:
 
 ## Actions (RPC surface shared by both bridges)
 
-`ping`, `state`, `scene.list`, `scene.create`, `scene.open`, `scene.save`,
-`scene.tree`, `node.get`, `node.add`, `node.set`, `node.delete`,
-`script.list`, `script.read`, `script.write`, `script.attach`,
-`asset.list`, `asset.scan`, `script.execute`.
+`ping`, `state`, `scene.create`, `scene.open`, `scene.save`, `scene.tree`,
+`node.get`, `node.add`, `node.set`, `node.delete`, `script.attach`,
+`script.refresh`, `script.execute`, `asset.scan` (plus `shutdown`, handled by
+`bridge_server.gd` only for headless sessions).
 
-Host-side `ProcessRunner` handles `project.create/open` file writes, runs
-`run_project`, `render_scene`, `export_project`, and `import_assets`. File
-operations that mutate `project.godot` or scripts use host paths, not the
-bridge, so they work before any session exists.
+Host-side code handles filesystem-heavy work directly on the project directory:
+project create/open, project info, scene/script/asset listing, script read and
+write, execution of run/render/import/export subprocesses, and PNG/export
+verification. Files that mutate `project.godot` or scripts use host paths, not
+the bridge, so they work before any session exists. `run`, `render`, and
+`export` call the bridge's `scene.save` first so open edits reach disk.
 
 ## Backend lifecycle
 
@@ -120,11 +123,12 @@ until the project is reloaded/reopened, which it prints as the final step.
   README safety notes say so plainly; backups are the user's protection.
 - Logs go to stderr and never print tokens or full request auth headers.
 
-## Open decisions
+## Resolved decisions
 
-| ID | Decision | Default |
+| ID | Decision | Outcome |
 |---|---|---|
-| D1 | Headless bridge uses a single fixed session file vs per-session ids. | Fixed files; one headless session per user, documented. Revisit if multiple servers are needed. |
-| D2 | Recovery of an open scene after `--import` on headless. | `import_assets` runs a CLI import subprocess; bridge process stays alive, current scene stays in memory. |
-| D3 | Export template availability. | Tool surfaces Godot's own error when templates are missing; installer does not download large templates. |
-| D4 | Live GDScript `await` dispatch. | Async handler functions in plugin; verified in live integration tests. |
+| D1 | Headless bridge uses a single fixed session file vs per-session ids. | Fixed files; one headless session per server process, documented. Advisories in `docs/DEVELOPMENT.md`. |
+| D2 | Recovery of an open scene after `--import` on headless. | `import_assets` runs a CLI import subprocess while the bridge process stays alive and keeps the current scene in memory; verified with an SVG import. |
+| D3 | Export template availability. | Tool surfaces Godot's own error when templates are missing; installer does not download large templates. Missing-template path verified; successful build not yet verified. |
+| D4 | Live GDScript `await` dispatch. | Async handler functions in plugin; verified in live integration tests, including `await`-capable wrapper and `@tool` requirement for dynamic scripts in the editor. |
+| D5 | Live scene switching and tab activation. | `EditorInterface.open_scene_from_path` + two `process_frame` awaits; verified adding nodes, attaching scripts, saving, and reloading in a real editor. |

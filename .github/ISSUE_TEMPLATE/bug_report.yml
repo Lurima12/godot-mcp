@@ -1,0 +1,79 @@
+name: Bug report
+description: Something in godot-mcp is broken or behaves differently than documented.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Never paste tokens, `.env` files, or private project content.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behaviour, including the full error message and error code if one was shown.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Install with ...
+        2. Open a project with ...
+        3. Ask the client to ...
+        4. See error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: godot-mcp version
+      description: Output of `godot-mcp --version`.
+      placeholder: godot-mcp 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: godot
+    attributes:
+      label: Godot version
+      description: Output of `flatpak run --command=godot org.godotengine.Godot --version`.
+      placeholder: 4.8.stable.flathub...
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Mode
+      options:
+        - auto
+        - headless
+        - live editor
+        - not sure
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client and transport
+      placeholder: Claude Desktop (stdio), Cursor (stdio), ChatGPT (HTTP), ...
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Diagnostics
+      description: Paste the output of `godot-mcp doctor` (it does not print tokens).
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (optional)
+      description: Editor Output panel lines, `~/.config/godot-mcp/headless.log` excerpt, or server stderr. Remove tokens and private paths first.
+      render: text

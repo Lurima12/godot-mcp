@@ -1,0 +1,33 @@
+{
+  "manifest_version": "0.4",
+  "name": "godot-mcp",
+  "display_name": "Godot MCP",
+  "version": "0.1.0",
+  "description": "Control Godot 4.8 (Flatpak) from an AI assistant: scenes, nodes, scripts, assets, run, render, export, and GDScript fallback, with headless and live editor modes.",
+  "author": {
+    "name": "Lurima12",
+    "url": "https://github.com/Lurima12"
+  },
+  "homepage": "https://github.com/Lurima12/godot-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lurima12/godot-mcp"
+  },
+  "support": "https://github.com/Lurima12/godot-mcp/issues",
+  "server": {
+    "type": "uv",
+    "entry_point": "server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "server.py"]
+    }
+  },
+  "compatibility": {
+    "platforms": ["linux"],
+    "runtimes": {
+      "python": ">=3.11"
+    }
+  },
+  "keywords": ["mcp", "godot", "gamedev", "flatpak", "ai"],
+  "license": "MIT"
+}

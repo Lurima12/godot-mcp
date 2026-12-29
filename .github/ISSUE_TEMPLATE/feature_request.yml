@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest a new tool, workflow, client, or improvement for godot-mcp.
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task or workflow that is difficult or impossible today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should godot-mcp do? If you are proposing a tool, sketch its inputs and what it should return.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Workarounds, other tools, or using `godot_execute_script`.
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Which mode matters most?
+      options:
+        - Both headless and live
+        - Headless
+        - Live editor
+        - Packaging / client setup / docs
+    validations:
+      required: true
+  - type: input
+    id: godot
+    attributes:
+      label: Godot version (optional)
+      placeholder: 4.8.stable.flathub...
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find this request.
+          required: true

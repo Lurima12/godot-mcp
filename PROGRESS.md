@@ -2,10 +2,10 @@
 
 ```
 STATE
-milestone:      M0 spec pack        updated: 2026-12-29        by: agent
-done:           approved brief, spec pack, private GitHub repo + initial push
-in flight:      none
-next:           M1: package skeleton, MCP stdio/HTTP server, unit tests
+milestone:      M3 packaging/release  updated: 2026-12-29  by: agent
+done:           M0; M1 server (24 tools, stdio, HTTP auth); M2 Godot headless+live bridges, installer, doctor; 20 tests green; docs + .mcpb + CI written
+in flight:      M1+M2 checkpoint push, then clean-install/release verification from GitHub
+next:           push checkpoint-v0.1.0-rc.1, run scripts/clean-install-check.sh, publish release assets
 blocked by:     none
 ```
 
@@ -21,9 +21,9 @@ GitHub repository `Lurima12/godot-mcp`.
 | ID | Outcome | Status |
 |---|---|---|
 | M0 | Spec pack, local repo, private GitHub repo, initial checkpoint | done 2026-12-29 (`checkpoint-v0.0.1`) |
-| M1 | Python package + MCP server (stdio, HTTP auth) + unit tests, no app bridge yet | planned |
-| M2 | Godot bridges + tools + real-app headless/live tests + installer/doctor | planned |
-| M3 | `.mcpb`, README/docs, issue templates, CI, clean-install + release verification | planned |
+| M1 | Python package + MCP server (stdio, HTTP auth) + unit tests, no app bridge yet | done 2026-12-29 (`checkpoint-v0.1.0-rc.1`) |
+| M2 | Godot bridges + tools + real-app headless/live tests + installer/doctor | done 2026-12-29 (same checkpoint) |
+| M3 | `.mcpb`, README/docs, issue templates, CI, clean-install + release verification | in progress |
 
 ## Key decisions
 
@@ -41,8 +41,12 @@ GitHub repository `Lurima12/godot-mcp`.
 
 - `AGENTS.md`, `INTERFACE.md`, `ARCHITECTURE.md`, `CRITERIA.md` — spec pack.
 - `PROGRESS.md`, `CHANGELOG.md` — state and history; updated every checkpoint.
-- `src/godot_mcp/`, `src/godot_mcp/bridge/` — to be created in M1/M2.
-- `tests/`, `scripts/`, `docs/`, `.github/` — to be created in M1/M3.
+- `src/godot_mcp/` — CLI, MCPServer tools, HTTP auth, bridges/backends, installer, doctor.
+- `src/godot_mcp/bridge/` — `plugin.gd`, `bridge_server.gd`, `bridge_actions.gd`, `headless_main.gd`, `capture_main.gd`, `plugin.cfg`.
+- `tests/unit/` — config, files, paths, fake bridge, HTTP auth, installer, stdio.
+- `tests/integration/test_godot_real.py` — real Flatpak headless + live GUI tests.
+- `scripts/` — `checkpoint.py`, `build-dist.sh`, `clean-install-check.sh`.
+- `docs/`, `.github/`, `manifest.json`, `server.py`, `.mcpbignore` — user docs, issue templates, CI, MCPB bundle.
 
 ## Verification log
 
@@ -52,14 +56,20 @@ GitHub repository `Lurima12/godot-mcp`.
 | 2026-12-29 | Flatpak filesystem access | `flatpak info --show-permissions org.godotengine.Godot` | `host` access; host `/tmp` invisible to app |
 | 2026-12-29 | MCP SDK version | `pip index versions mcp`; venv import check | 2.4.1 latest; Python >=3.11; `MCPServer` API |
 | 2026-12-29 | GitHub auth | `gh auth status` | Logged in as Lurima12, scopes gist, read:org, repo, workflow |
+| 2026-12-29 | Lint | `.venv/bin/ruff check src tests scripts` | All checks passed |
+| 2026-12-29 | Unit + integration | `.venv/bin/python -m pytest tests/unit tests/integration -q` | 20 passed in 38.45s (headless + live GUI real Flatpak) |
+| 2026-12-29 | Headless e2e via MCP stdio | official MCP `Client` against `.venv/bin/godot-mcp` | 24 tools; project/scene/nodes/scripts/execute/run/render/import/export error path OK |
+| 2026-12-29 | Live GUI + fallback | `test_live_gui_and_auto_fallback` | live state/create/node/script/save passed; explicit live error + auto headless fallback after editor stop passed |
+| 2026-12-29 | HTTP auth | `test_http_streamable_server_auth_and_mcp_client` | 401 without/wrong token, Host check rejects rebinding, MCP client lists 24 tools, logs contain no token |
+| 2026-12-29 | MCPB | `bash scripts/build-dist.sh` | manifest valid; 60K `.mcpb` packed; unpacked `uv run ... server.py --version` prints `godot-mcp 0.1.0` |
 
 ## Assumptions
 
 | ID | Assumption | Must confirm by |
 |---|---|---|
-| A1 | Verified user config path `~/.config/godot-mcp` is readable inside the Flatpak because `$HOME` is exposed. | M2 live/headless bridge |
-| A2 | Dynamic-port live discovery via `live.json` + fixed `live.token` works with the editor plugin. | M2 live test |
-| A3 | Export templates may be absent; export tool surfaces Godot's error and presets still list. | M2 export test |
+| A1 | Config dir readable inside Flatpak via `$HOME` and `--env=GODOT_MCP_CONFIG_DIR` (confirmed by headless + live tests). | confirmed 2026-12-29 |
+| A2 | Dynamic-port live discovery via `live.json` + fixed `live.token` (confirmed, including stale file fallback). | confirmed 2026-12-29 |
+| A3 | Export templates absent; export reaches Godot and reports missing templates clearly; a successful build remains unverified. | confirmed 2026-12-29; templates not installed |
 
 ## Open questions
 
@@ -67,14 +77,22 @@ None blocking. Future decisions `D1..D4` are tracked in `ARCHITECTURE.md`.
 
 ## Known issues
 
-None yet.
+- Successful export was not observed on this machine because matching Godot 4.8
+  export templates are not installed (`export_templates` folder is empty). The
+  exporter is invoked, its output is captured, and the clear missing-template
+  failure is verified. Install templates or download the 1.3 GB TPZ to verify a
+  full build.
+- No live-editor undo integration; `godot_execute_script` cannot catch GDScript
+  runtime errors (they go to Godot's log and return `result: null`).
 
 ## Measurements
 
 | Item | Value | Date |
 |---|---|---|
-| Headless bridge ready time | TBD | — |
-| Headless test suite duration | TBD | — |
+| Headless bridge ready time | 0.664 s (first test project start) | 2026-12-29 |
+| Unit + integration suite duration | 38.45 s (20 tests; real Flatpak, live GUI window) | 2026-12-29 |
+| Integration suite only | 30.46 s (2 tests) | 2026-12-29 |
+| Render 320×180, Forward+ | 320×180 PNG, exit 0, under 30 s timeout | 2026-12-29 |
 
 ## Credits
 

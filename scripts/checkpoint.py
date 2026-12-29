@@ -37,10 +37,13 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("OpenAI-style key", re.compile(r"\bsk-[A-Za-z0-9]{20,}\b")),
     ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b")),
-    ("assigned secret literal", re.compile(
-        r"(?i)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|client[_-]?secret)\b"
-        r"\s*[=:]\s*[\"'][A-Za-z0-9_./+\-]{16,}[\"']"
-    )),
+    (
+        "assigned secret literal",
+        re.compile(
+            r"(?i)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|client[_-]?secret)\b"
+            r"\s*[=:]\s*[\"'][A-Za-z0-9_./+\-]{16,}[\"']"
+        ),
+    ),
 ]
 PERSONAL_PATH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("personal home path", re.compile(r"/(?:home|Users)/amr(?:/|\b)")),
@@ -48,9 +51,7 @@ PERSONAL_PATH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", *args], cwd=ROOT, text=True, capture_output=True, check=check
-    )
+    return subprocess.run(["git", *args], cwd=ROOT, text=True, capture_output=True, check=check)
 
 
 def is_git_repo() -> bool:
