@@ -8,7 +8,7 @@ measured.
 
 | Check | Limit / criterion |
 |---|---|
-| C1 Install | `uvx --from git+... godot-mcp --version` and `pipx install git+...` succeed from a clean cache/venv and print `godot-mcp 0.1.0`. |
+| C1 Install | `uvx --from git+... godot-mcp --version` and `pipx install git+...` succeed from a clean cache/venv and print `godot-mcp 0.2.0`. |
 | C2 MCP stdio | Official MCP client lists ≥ 20 `godot_*` tools and calls `godot_get_state` over stdio. |
 | C3 MCP HTTP | Streamable HTTP at `/mcp` works with bearer token; missing/wrong token returns HTTP 401 without reaching tools; default bind is `127.0.0.1`. |
 | C4 Security files | `live.token`, `headless.token`, `http.token` are created with mode `0600`; discovery JSON contains no token; logs tested contain no token. |
@@ -20,6 +20,8 @@ measured.
 | C10 Secrets | Tracked files and full git history pass secret/path scan; no `.env`, token, key, or absolute owner home path. |
 | C11 MCPB | `mcpb validate manifest.json` passes and `mcpb pack` produces an installable archive whose extracted entry point starts with `uv run`. |
 | C12 Repo hygiene | Private GitHub repo `Lurima12/godot-mcp`, MIT license, `.gitignore`, CI workflow for unit tests and secret scan. |
+| C13 Native runtime (CR-1) | Unit tests cover runtime selection (auto Flatpak-first, native fallback, forced flatpak/native, custom command, missing binary errors); real native Godot 4.8 live editor + headless fallback + render verified; Flatpak path restrictions apply only to Flatpak. |
+| C14 Templates (CR-1) | `install-templates --platform linux` downloads only the three needed official 4.8 members, verifies ZIP sizes/CRC32 and `version.txt`, installs into the runtime user data dir, skips on re-run; real `--export-release` Linux binary (ELF, > 1 MB) succeeds in the integration suite; unit tests cover version/release parsing, local archive extraction, missing members, non-range server rejection, template root selection. `--platform all` and checksum helpers are implemented and unit-tested; the 1.35 GB full download is not run in CI. |
 
 ## Rules that follow from the limits
 

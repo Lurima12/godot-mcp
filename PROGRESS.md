@@ -2,10 +2,10 @@
 
 ```
 STATE
-milestone:      M3 complete — v0.1.0 shipped  updated: 2026-12-29  by: agent
-done:           M0-M3: 24 tools; live+headless bridges; installer/doctor; PCK export; 20 tests; README/docs/.mcpb; clean uvx+pipx; bundle e2e; release v0.1.0; CI green
-in flight:      none
-next:           none — ship future work from GitHub issues
+milestone:      v0.2.0 Gelombang 1 + CR-1  updated: 2026-12-29  by: agent
+done:           native Flatpak/native runtime; install-templates selective verified; real binary export ELF OK; native Godot 4.8 live+headless verified; 27 tests; docs updated
+in flight:      final checks, checkpoint-v0.2.0 push, release v0.2.0
+next:           build dist, push, verify CI + clean install, publish v0.2.0
 blocked by:     none
 ```
 
@@ -68,6 +68,10 @@ GitHub repository `Lurima12/godot-mcp`.
 | 2026-12-29 | Clean install (GitHub) | `bash scripts/clean-install-check.sh` at `4054222` | clean uvx cache + clean pipx venv both print `godot-mcp 0.1.0` |
 | 2026-12-29 | Release v0.1.0 | `gh release create v0.1.0 dist/*` | assets: `godot-mcp.mcpb` (63,961 B), wheel (47,710 B), sdist (58,943 B) at https://github.com/Lurima12/godot-mcp/releases/tag/v0.1.0 |
 | 2026-12-29 | GitHub Actions CI | run 52518293955 on code commit `061f59d` | success (ruff, checkpoint gate, 18 unit tests on Python 3.12) |
+| 2026-12-29 | Selective templates (CR-1) | `godot-mcp install-templates --platform linux` | downloaded version.txt + linux_debug/release.x86_64 via Range (CRC checked); installed to Flatpak user templates `4.8.stable` |
+| 2026-12-29 | Real binary export (CR-1) | `test_headless_full_workflow` with templates installed | `godot_export_project` produced 75,858,760-byte ELF `build/game.x86_64`, exit 0 |
+| 2026-12-29 | Native runtime (CR-1) | MCP stdio `serve --runtime native` with official Godot 4.8 Linux binary + native editor | STATE live; create scene/nodes/save live; fallback headless; render 160×90; native binary export 75,858,760 B ELF |
+| 2026-12-29 | Full suite 0.2.0 | `.venv/bin/python -m pytest tests/unit tests/integration -q` | 27 passed in 41.17 s; ruff clean |
 
 ## Assumptions
 
@@ -81,15 +85,14 @@ GitHub repository `Lurima12/godot-mcp`.
 
 None blocking. Future decisions `D1..D4` are tracked in `ARCHITECTURE.md`.
 
-## Known issues
+## Known issues (0.2.0)
 
-- A successful **full binary** export was not observed on this machine because
-  matching Godot 4.8 export templates are not installed (`export_templates`
-  folder is empty; TPZ is 1.3 GB). Binary export invokes Godot's exporter,
-  captures its output, and reports the clear missing-template failure. A real
-  **PCK export** via `pack_only=true` succeeds and is verified (`GDPC` magic).
+- `--platform all` full-archive download (1.35 GB) was not run; selective Linux
+  install and real Linux binary export are verified. Non-Linux platform exports
+  and pre-release auto-download are unverified (use `--archive`).
+- Rendering still opens a short-lived window and needs a working display (Gelombang 2).
 - No live-editor undo integration; `godot_execute_script` cannot catch GDScript
-  runtime errors (they go to Godot's log and return `result: null`).
+  runtime errors (they go to Godot's log and return `result: null`). (Gelombang 2)
 
 ## Measurements
 

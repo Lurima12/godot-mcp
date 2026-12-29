@@ -16,6 +16,7 @@ src/godot_mcp/
   bridge.py         loopback JSON-line client, live discovery/probe
   backends.py       auto/live/headless resolution, managed headless session
   operations.py     project files, run, render, import, export
+  templates.py      export-template installer (selective HTTP-range ZIP reader + full archive)
   install.py        editor plugin installer + project.godot enable
   doctor.py         diagnostics
   projects.py       path safety, file listing, project/export parsing
@@ -71,14 +72,66 @@ a Godot editor window for that throwaway project and closes it afterwards.
   only where in-memory state is needed. Run/render/export save the open scene
   first.
 
+## Runtime selection (Flatpak or native)
+
+`GODOT_MCP_RUNTIME` (`--runtime` on `serve`, `doctor`, `install-templates`) selects how the
+Godot executable is launched:
+
+| Setting | Behaviour |
+|---|---|
+| `auto` (default) | Use Flatpak `org.godotengine.Godot` (`flatpak info` must succeed); otherwise search `PATH` for `godot`, `godot4`, `godot-4`, `godot4.8`. |
+| `flatpak` | Force `flatpak run --command=godot <app>`; fails with `app_not_found` if the app is missing. |
+| `native` | Force the native binary on `PATH`; fails with `app_not_found` if none is found. |
+| `GODOT_MCP_GODOT_CMD` set | Highest priority: its words become the command prefix (for any executable, including a wrapper around Flatpak); `uses_flatpak()` is false, so path restrictions and template locations are native-style unless overridden. |
+
+The live editor plugin is always project-local (`addons/godot_mcp_bridge`), so the
+same `install-bridge --project` works for Flatpak and native editors. Only the
+Flatpak runtime is sandboxed: path checks (`path_not_visible_to_flatpak`), the
+`--env=` handling, and Flatpak user paths apply only when `uses_flatpak()` is true.
+`doctor` reports `runtime.kind`, `runtime.label`, and `runtime.uses_flatpak`.
+
+## Export templates
+
+`godot-mcp install-templates --platform <linux|windows|macos|web|android|ios|all>`:
+
+- Detects the selected runtime and runs `<godot> --version` to derive the template
+  folder (e.g. `4.8.stable`). Stable releases map to the official GitHub release
+  tag (`4.8-stable`) and asset (`Godot_v4.8-stable_export_templates.tpz`).
+- **Specific platform (default `linux`):** uses a small HTTP-range ZIP reader
+  (`templates.py: RemoteZip`) to fetch the ZIP central directory and only the
+  needed members (`version.txt`, `linux_debug.x86_64`, `linux_release.x86_64`).
+  Every member's uncompressed size and ZIP CRC32 are verified; files are staged
+  in a temp directory, `version.txt` is checked against the detected folder, and
+  only then moved into `<templates_root>/<version>/`. Linux needs about 60 MB
+  instead of the 1.35 GB full archive.
+- **`all`:** streams the complete TPZ to `~/.cache/godot-mcp/templates/`,
+  verifies SHA-512 from the release's `SHA512-SUMS.txt` (falling back to the
+  GitHub API asset SHA-256 digest), extracts every `templates/*` member, and
+  records metadata in `.godot-mcp-templates.json`.
+- **`--archive FILE`:** offline extraction from a local `.tpz`; still checks that
+  `version.txt` matches the selected Godot version.
+- Destination: Flatpak `~/.var/app/org.godotengine.Godot/data/godot/export_templates/<version>/`;
+  native `$XDG_DATA_HOME/godot/export_templates/<version>/` (default
+  `~/.local/share/godot/export_templates/<version>/`). Override with
+  `GODOT_MCP_TEMPLATES_DIR`. Existing files are skipped unless `--force`.
+- Pre-release versions are not auto-downloaded (`unsupported_template_version`);
+  use `--archive` with the matching TPZ.
+- Verified on this machine: selective Linux install of 4.8.stable (three members,
+  CRC-checked), followed by a real `--export-release` Linux binary export in the
+  integration suite (ELF, 75.8 MB). The full-archive `_verify_file` checksum helper
+  and local archive extraction are unit-tested; the 1.35 GB `--platform all`
+  download itself was not run on this machine.
+
 ## Environment variables
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `GODOT_MCP_BACKEND` | `auto` | `auto`, `live`, or `headless`; when set to live/headless, `"auto"` follows it. |
+| `GODOT_MCP_RUNTIME` | `auto` | `auto`, `flatpak`, or `native`. |
+| `GODOT_MCP_TEMPLATES_DIR` | runtime default | Override the export-templates root (the version folder is created inside it). |
 | `GODOT_MCP_PROJECT` | unset | Project used when the headless session starts lazily. |
 | `GODOT_MCP_FLATPAK_APP` | `org.godotengine.Godot` | Flatpak app id. |
-| `GODOT_MCP_GODOT_CMD` | unset | Command prefix replacing `flatpak run --command=godot <app>` (e.g. a custom Godot binary). |
+| `GODOT_MCP_GODOT_CMD` | unset | Highest-priority command prefix replacing both Flatpak and native discovery (e.g. `/opt/godot`). |
 | `GODOT_MCP_TIMEOUT` | `30` | Bridge request timeout in seconds. |
 | `GODOT_MCP_HTTP_TOKEN` | unset | HTTP bearer token (≥16 chars); overrides the auto-generated token file. |
 | `GODOT_MCP_CONFIG_DIR` | `~/.config/godot-mcp` | Config/token/runtime directory. Must be under `$HOME` for Flatpak to read it. |
@@ -142,14 +195,16 @@ tests, ruff, and the check-only gate on pushes and pull requests.
 
 ## Known limitations
 
-- Tested only against Godot 4.8 Flatpak on Linux/Wayland/X11. Godot 4.x
-  versions with the same `EditorInterface`/`TCPServer`/`JSON` APIs are likely
-  compatible but unverified.
-- A full release/debug binary export depends on matching Godot export templates
-  being installed; the repository does not download them (the 4.8 template
-  archive is about 1.3 GB). A real `--export-pack` PCK export is verified in
-  the integration suite (GDPC magic checked); the full binary path is verified
-  through Godot's invocation and its missing-template error on the test machine.
+- Tested against Godot 4.8 Flatpak and the official Godot 4.8 native Linux
+  binary on Linux/Wayland/X11. Other Godot 4.x versions are likely compatible
+  but unverified; auto-download of templates only supports stable releases.
+- A full release/debug binary export needs matching Godot export templates;
+  the repository does not bundle them. `install-templates --platform linux`
+  installs them from the official archive and the Linux binary export is
+  verified in the integration suite. Other platforms use the same ZIP-range
+  mechanism but were not exported in tests on this machine. The full-archive
+  download path is implemented and its checksum helper is unit-tested; the
+  1.35 GB `--platform all` download itself was not run.
 - A live editor and a headless session can edit different projects at once;
   the live editor wins in `auto`. Pass `backend="headless"` for project work
   that must not touch the editor.

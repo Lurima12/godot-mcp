@@ -1,7 +1,15 @@
 # INTERFACE.md — what godot-mcp delivers
 
-Status: approved brief, 2026-12-29. Facts marked **verified** were observed on
-the owner's machine; everything else needs a check when implemented.
+Status: approved brief, 2026-12-29; extended by CR-1 (native non-Flatpak runtime,
+priority live, template-free/verified export, background jobs) and released as
+v0.2.0. Facts marked **verified** were observed on the owner's machine.
+
+## Change requests
+
+- **CR-1 (owner, 2026-12-29):** support native Linux Godot/Blender builds as well
+  as Flatpak; prioritize live mode; close Gelombang 1 limitations (Godot template
+  installer + real binary export, Blender dynamic add-on path, Blender background
+  worker for live render/export). Approved with "Lanjutkan progress terinterupsi".
 
 ## Audience and goal
 
@@ -13,8 +21,12 @@ Claude, ChatGPT, Cursor, Grok, and any other MCP-capable host.
 
 - Godot 4.8 (`4.8.stable.flathub.6b1d9928d`), Flatpak app
   `org.godotengine.Godot`, installation `system` (**verified**).
+- Official native Godot 4.8 (`4.8.stable.official.6b1d9928d`, Linux x86_64 from
+  the GitHub release) run through `GODOT_MCP_RUNTIME=native`: live editor,
+  headless fallback, render, and Linux binary export all verified (**2026-12-29**).
 - The Flatpak has host filesystem access, so projects and bridge files under
-  `$HOME` are visible to it; host `/tmp` is not (**verified**).
+  `$HOME` are visible to it; host `/tmp` is not (**verified**). Native builds have
+  no `/tmp` or `$HOME` restriction.
 - Headless `--script` works and reports `DisplayServer=headless` (**verified**).
 - Python 3.14.4, `uv` 0.14.0, MCP Python SDK 2.4.1 (requires Python >= 3.11)
   (**verified** 2026-12-29).
@@ -80,8 +92,9 @@ Entry point: `godot-mcp` (also `python -m godot_mcp`).
 |---|---|
 | `godot-mcp` / `godot-mcp serve` | MCP server over stdio (diagnostics to stderr only). |
 | `godot-mcp serve --transport http [--host 127.0.0.1] [--port 8765]` | Streamable HTTP at `/mcp`, bearer auth required. Non-loopback hosts need `--allow-remote` and `--allowed-host`. |
-| `godot-mcp install-bridge --project PATH` | Installs/enables the editor plugin and live token, backing up conflicts. |
-| `godot-mcp doctor [--json]` | Reports app, version, Flatpak, bridge files, live reachability, token permissions. |
+| `godot-mcp install-bridge --project PATH` | Installs/enables the editor plugin and live token, backing up conflicts (works for Flatpak and native editors). |
+| `godot-mcp install-templates [--platform linux\|windows\|macos\|web\|android\|ios\|all] [--archive FILE] [--force] [--no-verify] [--runtime ...]` | Installs matching export templates into the selected runtime's user folder. Specific platforms use selective HTTP-range extraction with per-member size/CRC32 checks (~60 MB for Linux); `all` downloads the full archive with official checksum verification; `--archive` works offline. |
+| `godot-mcp doctor [--json] [--runtime ...]` | Reports runtime (Flatpak/native), version, templates, bridge files, live reachability, token permissions. |
 
 HTTP token source order: `--token-file` > `GODOT_MCP_HTTP_TOKEN` >
 `~/.config/godot-mcp/http.token` (created with mode `0600` when absent).
@@ -90,8 +103,10 @@ HTTP token source order: `--token-file` > `GODOT_MCP_HTTP_TOKEN` >
 |---|---|
 | `GODOT_MCP_BACKEND` | Default backend: `auto`, `live`, `headless`. |
 | `GODOT_MCP_PROJECT` | Project opened automatically by the headless session. |
+| `GODOT_MCP_RUNTIME` | `auto` (Flatpak if installed, else native `godot`/`godot4` on PATH), `flatpak`, or `native`. |
+| `GODOT_MCP_TEMPLATES_DIR` | Override the export-templates root (default: Flatpak user data dir or native XDG data dir). |
 | `GODOT_MCP_FLATPAK_APP` | Flatpak app id (default `org.godotengine.Godot`). |
-| `GODOT_MCP_GODOT_CMD` | Command prefix override instead of `flatpak run --command=godot ...`. |
+| `GODOT_MCP_GODOT_CMD` | Highest-priority command prefix override (Flatpak, native, or custom). |
 | `GODOT_MCP_TIMEOUT` | Bridge request timeout in seconds (default 30). |
 | `GODOT_MCP_HTTP_TOKEN` | Bearer token for HTTP transport. |
 
@@ -109,4 +124,6 @@ HTTP token source order: `--token-file` > `GODOT_MCP_HTTP_TOKEN` >
 
 R1 typed Godot tools; R2 not applicable (Blender repo); R3 modes; R4 MCP
 transports; R5 security; R6 packaging; R7 README/docs split; R8 GitHub hygiene;
-R9 documentation updates and checkpoint commits/tags.
+R9 documentation updates and checkpoint commits/tags; R10 Flatpak or native
+runtime auto-detection and explicit override (CR-1); R11 export-template
+installer with selective verified download and real binary export (CR-1).

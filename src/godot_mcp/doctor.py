@@ -12,6 +12,7 @@ from .config import Config
 from .errors import GodotMcpError
 from .files import read_json
 from .operations import run_process
+from .templates import template_version_folder
 
 
 def _mode_octal(path: Path) -> str | None:
@@ -44,12 +45,54 @@ def _app_version(config: Config) -> tuple[str | None, str | None]:
 
 def run_doctor(config: Config) -> dict[str, Any]:
     version, version_error = _app_version(config)
+    try:
+        choice = config.runtime_choice
+        runtime_kind, runtime_label = choice.kind, choice.label
+    except GodotMcpError:
+        runtime_kind, runtime_label = "not_found", "not found"
     checks: list[dict[str, Any]] = []
     checks.append(
         {
             "name": "godot_responds",
             "status": "pass" if version else "fail",
-            "detail": version or version_error or "no output",
+            "detail": f"{version} via {runtime_label}" if version else (version_error or "no output"),
+        }
+    )
+
+    templates_info: dict[str, Any] = {"version_folder": None, "destination": None, "installed": False, "files": []}
+    if version:
+        try:
+            folder = template_version_folder(version)
+            destination = config.templates_root() / folder
+            files = []
+            if destination.is_dir():
+                files = sorted(
+                    p.name for p in destination.iterdir() if p.is_file() and not p.name.startswith(".") and p.name != "version.txt"
+                )
+            version_file = destination / "version.txt"
+            valid_version = version_file.exists() and version_file.read_text(encoding="utf-8", errors="replace").strip() == folder
+            templates_info = {
+                "version_folder": folder,
+                "destination": str(destination),
+                "installed": bool(valid_version and files),
+                "files": files,
+            }
+        except GodotMcpError as exc:
+            templates_info["error"] = exc.message
+    if templates_info["installed"]:
+        templates_detail = (
+            f"{len(templates_info['files'])} template files for {templates_info['version_folder']} at {templates_info['destination']}"
+        )
+    else:
+        templates_detail = (
+            "not installed (optional; run `godot-mcp install-templates --platform linux`). "
+            f"Detected version folder: {templates_info.get('version_folder')}"
+        )
+    checks.append(
+        {
+            "name": "export_templates",
+            "status": "pass" if templates_info["installed"] else "info",
+            "detail": templates_detail,
         }
     )
 
@@ -112,9 +155,12 @@ def run_doctor(config: Config) -> dict[str, Any]:
         "service": "godot-mcp",
         "config_dir": str(config.config_dir),
         "backend_setting": config.backend,
+        "runtime_setting": config.runtime,
+        "runtime": {"kind": runtime_kind, "label": runtime_label, "uses_flatpak": config.uses_flatpak()},
         "config_project": config.project,
         "flatpak_app": config.flatpak_app,
         "custom_command": bool(config.cmd_override),
+        "export_templates": templates_info,
         "godot_version": version,
         "godot_error": version_error,
         "live": {

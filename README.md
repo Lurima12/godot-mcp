@@ -2,8 +2,8 @@
 
 Let an AI assistant work inside your Godot 4.8 projects. `godot-mcp` is a
 [Model Context Protocol](https://modelcontextprotocol.io) server for Godot
-installed as a Flatpak. It works with any MCP-capable client: Claude, ChatGPT,
-Cursor, Grok, and others.
+installed as a **Flatpak or a native Linux build**. It works with any
+MCP-capable client: Claude, ChatGPT, Cursor, Grok, and others.
 
 ## 1. What it does
 
@@ -39,21 +39,31 @@ Things you can ask your assistant:
 
 ## 2. Requirements
 
-- Linux with **Flatpak** and **Godot 4.8** installed as the Flatpak app
-  `org.godotengine.Godot`:
-  ```bash
-  flatpak install flathub org.godotengine.Godot
-  flatpak run --command=godot org.godotengine.Godot --version
-  ```
-  Tested with Godot `4.8.stable.flathub`. Other 4.x versions are untested.
+- Linux with **Godot 4.8**, either:
+  - **Flatpak** (`org.godotengine.Godot`):
+    ```bash
+    flatpak install flathub org.godotengine.Godot
+    flatpak run --command=godot org.godotengine.Godot --version
+    ```
+    Tested with Godot `4.8.stable.flathub`.
+  - **Native build**, with `godot`, `godot4`, `godot-4`, or `godot4.8` on your
+    `PATH` (or any binary via `GODOT_MCP_GODOT_CMD=/full/path/to/godot`). A
+    downloaded file such as `Godot_v4.8-stable_linux.x86_64` just needs to be
+    executable and either renamed/symlinked as `godot` on `PATH` or pointed to
+    by `GODOT_MCP_GODOT_CMD`.
+  - If **both** are installed, `auto` uses the Flatpak app. Force native with
+    `GODOT_MCP_RUNTIME=native` (or `godot-mcp serve --runtime native`), or force
+    Flatpak with `GODOT_MCP_RUNTIME=flatpak`. `godot-mcp doctor` shows which
+    runtime and executable are active.
 - An MCP client.
 - [`uv`](https://docs.astral.sh/uv/) (recommended, installs Python for you) or
   [`pipx`](https://pipx.pypa.io/) with Python 3.11 or newer.
 - For live editor control: a graphical desktop session.
-- For exporting: an export preset in your project (`Project > Export`). A full
-  Linux/desktop/etc. binary also needs Godot's matching **export templates**;
-  a pack-only export (`.pck`) works without templates. Rendering a frame opens
-  a short-lived Godot window, so it needs a working display.
+- For a full binary export: an export preset in your project (`Project >
+  Export`) and matching **export templates** (see
+  [Export templates](#export-templates) below). A pack-only export (`.pck`)
+  works without templates. Rendering a frame opens a short-lived Godot window,
+  so it needs a working display.
 
 This repository is private. Sign in to GitHub once with `gh auth login`
 (choose HTTPS) so `uvx`, `pipx`, and `git` can read it.
@@ -101,14 +111,39 @@ editor Output panel shows `godot-mcp live bridge listening`. If the project is
 already open, restart it so the plugin loads. Running the command again is safe
 and does not duplicate anything.
 
+### Export templates
+
+A full release/debug binary export needs Godot's export templates for your
+exact version. Install them with one command:
+
+```bash
+# Linux x86_64: downloads about 60 MB selectively from the official archive
+godot-mcp install-templates --platform linux
+
+# Other choices: windows, macos, web, android, ios, or all (full ~1.3 GB archive, checksum-verified)
+godot-mcp install-templates --platform all
+
+# Offline: use a Godot export templates .tpz you already downloaded
+godot-mcp install-templates --platform linux --archive ~/Downloads/Godot_v4.8-stable_export_templates.tpz
+```
+
+The command detects your Godot runtime (Flatpak or native), installs into that
+runtime's user template folder, checks ZIP member integrity (size + CRC32), and
+skips files that are already installed unless you pass `--force`. For
+`--platform all`, the whole archive is downloaded to `~/.cache/godot-mcp/` and
+verified against the official checksum before extraction. Pre-release Godot
+versions are not auto-downloaded; use `--archive` with the matching TPZ. A
+pack-only export (`pack_only=true`) never needs templates.
+
 ### Check your setup
 
 ```bash
 godot-mcp doctor
 ```
 
-This checks the Flatpak app, token file permissions, and whether a live bridge
-is answering. It never prints secret values.
+This checks the selected runtime (Flatpak or native), token file permissions,
+whether templates are installed, and whether a live bridge is answering. It
+never prints secret values.
 
 ## 4. Setup per client
 
@@ -216,21 +251,23 @@ godot-mcp serve --transport http --host 127.0.0.1 --port 8765
   `~/.config/godot-mcp/live.token` is mode `600`, and HTTP always requires a
   bearer token. Never commit or paste tokens, and use TLS for remote access.
 - **Project location:** Flatpak Godot can read and write files under your home
-  directory, but not host `/tmp`. Keep projects and outputs under your home
-  folder.
+  directory, but not host `/tmp`; keep projects and outputs under your home
+  folder in Flatpak mode. Native Godot has no such restriction.
 
 ## 6. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
 | `godot-mcp: command not found` | Open a new terminal after `pipx ensurepath`, or run `uv tool install --from git+https://github.com/Lurima12/godot-mcp.git godot-mcp`. In GUI clients use the full path from `which uvx` or `which godot-mcp`. |
-| `flatpak` cannot find Godot / `app_not_found` | Install it with `flatpak install flathub org.godotengine.Godot`; confirm `flatpak run --command=godot org.godotengine.Godot --version` prints 4.8.x. |
+| `app_not_found` / Godot not found | Flatpak: install it with `flatpak install flathub org.godotengine.Godot`; confirm `flatpak run --command=godot org.godotengine.Godot --version` prints 4.8.x. Native: put an executable `godot`/`godot4` on `PATH`, or set `GODOT_MCP_GODOT_CMD=/full/path/to/godot`. Run `godot-mcp doctor` to see the selected runtime. |
+| Both native and Flatpak Godot are installed; wrong one is used | `auto` prefers Flatpak. Use `GODOT_MCP_RUNTIME=native` (or `flatpak`), or run `godot-mcp serve --runtime native`. |
 | Client cannot fetch the repository | It is private. Run `gh auth login` and `gh auth setup-git` for your user, then retry `uvx ...`. |
 | Live bridge is not detected (`live_bridge_unavailable`) | Run `godot-mcp install-bridge --project <your-project>` and **restart** Godot. Look for `godot-mcp live bridge listening` in the editor Output panel. `godot-mcp doctor` shows whether the live bridge answers. |
 | `project_mismatch` | Your Godot editor has a different project open than the path requested. Open that project in Godot, or ask the assistant to use `backend="headless"`. |
 | Headless project will not start | Check `~/.config/godot-mcp/headless.log`. Make sure the project folder contains `project.godot` and is under your home directory. |
 | Render fails | Rendering needs a graphical display (it opens a brief Godot window) and an output path under your home directory. Check the error text for Godot's message. |
-| Export fails with "No export template found" | In Godot open `Editor > Manage Export Templates` and install the templates matching your Godot version (4.8); the project also needs a preset in `export_presets.cfg` (`Project > Export`). Or ask the assistant for a **pack-only** export (`pack_only=true`), which produces a `.pck` without templates. |
+| Export fails with "No export template found" | Run `godot-mcp install-templates --platform linux` (or your target platform), or install templates in Godot via `Editor > Manage Export Templates`; the project also needs a preset in `export_presets.cfg` (`Project > Export`). Or ask the assistant for a **pack-only** export (`pack_only=true`), which produces a `.pck` without templates. |
+| `install-templates` fails to detect or download | Check `godot-mcp doctor` runtime. Root causes: network/proxy issues, unsupported pre-release version (use `--archive`), no disk space, or checksum mismatch for `--platform all` (retry; do not use unverified archives). Selective mode needs a server that supports HTTP Range (GitHub's release asset host does). |
 | GDScript compile failed | The dynamic script has a syntax error. The message includes Godot's error code; check the editor Output panel or `headless.log`. In live mode, methods on attached non-`@tool` scripts do not run inside the editor. |
 | Token permission error | Run `godot-mcp install-bridge --project <your-project>` to repair `live.token`, or `chmod 600 ~/.config/godot-mcp/http.token`. |
 | HTTP client gets `401 Unauthorized` | Send `Authorization: Bearer <token>`, using the token from `~/.config/godot-mcp/http.token` (or `GODOT_MCP_HTTP_TOKEN`). |

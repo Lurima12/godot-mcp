@@ -6,6 +6,50 @@ SemVer and documentation/checkpoint entries use ISO dates.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+### Added
+- **Native Godot support (CR-1):** `GODOT_MCP_RUNTIME=auto|flatpak|native` and
+  `serve --runtime`, `doctor --runtime`, `install-templates --runtime`. `auto`
+  uses Flatpak when installed, otherwise a native `godot`/`godot4`/`godot-4`/
+  `godot4.8` on PATH; `GODOT_MCP_GODOT_CMD` remains the highest-priority custom
+  command. Flatpak-only sandbox rules (`--env`, path visibility, template folder)
+  now apply only when the selected runtime is Flatpak. Verified with the official
+  native Godot 4.8 Linux binary: live editor, headless fallback, render PNG, and
+  Linux binary export (75.8 MB ELF).
+- **`godot-mcp install-templates`:** installs matching export templates for the
+  selected runtime. Default `--platform linux` reads the official TPZ central
+  directory over HTTP Range and downloads only `version.txt` + debug/release
+  x86_64 templates (~60 MB compressed instead of 1.35 GB), verifying uncompressed
+  size and ZIP CRC32 per member. Platforms: `linux`, `windows`, `macos`, `web`,
+  `android`, `ios`, `all` (`all` streams the full archive and verifies SHA-512
+  from `SHA512-SUMS.txt`, falling back to the GitHub API SHA-256 digest);
+  `--archive` extracts a local TPZ; `--force` reinstalls; `--no-verify` skips
+  whole-archive checksum lookup for `all`. Pre-releases require `--archive`.
+- `doctor` now reports runtime kind/label and whether templates for the detected
+  Godot version are installed.
+- `GODOT_MCP_TEMPLATES_DIR` overrides the template root.
+- Tests: 25 unit + 2 integration (27 total). New unit tests cover runtime
+  selection, Flatpak/native/custom command building, template version/release
+  mapping, local TPZ extraction, checksum helper, missing members, non-range
+  server rejection, template roots. Integration test now performs a real Linux
+  binary export when templates are installed.
+
+### Verified (2026-12-29)
+- `install-templates --platform linux` on Flatpak Godot 4.8: installed
+  `version.txt`, `linux_debug.x86_64`, `linux_release.x86_64` into
+  `~/.var/app/org.godotengine.Godot/data/godot/export_templates/4.8.stable`.
+- Real `--export-release` in the integration suite produced a 75,858,760-byte
+  ELF binary (`build/game.x86_64`), exit 0.
+- Native Godot 4.8 MCP stdio end-to-end: live editor create/add/save, fallback
+  headless, render 160×90, real Linux binary export 75.8 MB ELF.
+
+### Known limitations (0.2.0)
+- The 1.35 GB `--platform all` download was not run on the build machine; its
+  archive extraction and checksum helper are unit-tested, and selective Linux
+  installation is verified end-to-end. Non-Linux platform exports were not run.
+- Rendering still opens a short-lived Godot window and needs a working display.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

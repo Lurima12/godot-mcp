@@ -19,8 +19,8 @@ def project_root(raw: str | Path) -> Path:
 
 
 def require_visible_to_flatpak(path: Path, config: Config, *, label: str = "path") -> None:
-    """Flatpak Godot sees $HOME (host) but not host /tmp; catch mistakes early."""
-    if config.cmd_override:
+    """Flatpak Godot sees $HOME (host) but not host /tmp; native/custom Godot is unrestricted."""
+    if not config.uses_flatpak():
         return
     home = Path.home().resolve()
     resolved = path.expanduser().resolve()
@@ -28,7 +28,7 @@ def require_visible_to_flatpak(path: Path, config: Config, *, label: str = "path
         raise GodotMcpError(
             "path_not_visible_to_flatpak",
             f"{label} must be inside your home directory for Flatpak Godot: {resolved}",
-            hint="Move the project or output under $HOME, or set GODOT_MCP_GODOT_CMD to a non-Flatpak Godot binary.",
+            hint=("Move the project or output under $HOME, or use a native Godot (GODOT_MCP_RUNTIME=native / GODOT_MCP_GODOT_CMD)."),
         )
 
 

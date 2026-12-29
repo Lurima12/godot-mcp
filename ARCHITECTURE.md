@@ -10,9 +10,11 @@ MCP client ──stdio──┐
 MCP client ──HTTP───┤ (bearer auth, optional remote via reverse proxy)
                     ▼
             godot-mcp (Python, MCPServer)
+              ├─ RuntimeChoice: custom cmd > Flatpak (auto) > native PATH binary
               ├─ BackendManager: auto → live ping → headless fallback
               ├─ BridgeClient: line-delimited JSON over 127.0.0.1 TCP
               ├─ ProcessRunner: run / import / export / render subprocesses
+              ├─ TemplateInstaller: official TPZ ZIP-range or full archive
               └─ Installer: plugin copy, project.godot enable, tokens
                     │
         ┌───────────┴────────────┐
@@ -31,7 +33,7 @@ pyproject.toml, manifest.json, server.py, .mcpbignore   # package, MCPB bundle, 
 src/godot_mcp/
   cli.py, config.py, server.py, http.py, errors.py
   bridge.py, backends.py, operations.py, projects.py, files.py
-  install.py, doctor.py
+  templates.py, install.py, doctor.py
   bridge/plugin.cfg, plugin.gd, bridge_server.gd, bridge_actions.gd,
          headless_main.gd, capture_main.gd
 tests/unit/, tests/integration/
@@ -132,3 +134,5 @@ until the project is reloaded/reopened, which it prints as the final step.
 | D3 | Export template availability. | Tool surfaces Godot's own error when templates are missing; installer does not download large templates. Missing-template path verified; successful build not yet verified. |
 | D4 | Live GDScript `await` dispatch. | Async handler functions in plugin; verified in live integration tests, including `await`-capable wrapper and `@tool` requirement for dynamic scripts in the editor. |
 | D5 | Live scene switching and tab activation. | `EditorInterface.open_scene_from_path` + two `process_frame` awaits; verified adding nodes, attaching scripts, saving, and reloading in a real editor. |
+| D6 | Flatpak and native runtimes (CR-1). | `RuntimeChoice` resolves custom command > Flatpak (auto, if `flatpak info` succeeds) > native binary on PATH. `uses_flatpak()` gates sandbox-only path rules, `--env` flags, and Flatpak template dirs; Flatpak and native Godot 4.8 were both verified live + headless. |
+| D7 | Export templates without bundling 1.35 GB. | `templates.py` reads the official TPZ central directory via HTTP Range and fetches only selected members (Linux: ~60 MB), verifying ZIP size + CRC32 per member and `version.txt`; `all` streams and checksum-verifies the full archive; `--archive` supports offline. Real Linux binary export verified after selective install. |

@@ -245,17 +245,26 @@ def test_headless_full_workflow(manager, home_tmp):
     assert pck_path == (project / "build" / "game.pck").resolve()
     assert pck_path.exists() and pck_path.stat().st_size > 0
     assert pck_path.read_bytes()[:4] == b"GDPC"  # Godot 4 PCK magic; a real export succeeded without templates
-    try:
-        exported = None
-        # If the user has export templates installed, a full binary export succeeds; otherwise Godot's message must mention templates.
+    from godot_mcp.templates import detect_godot_version, template_version_folder
+
+    folder = template_version_folder(detect_godot_version(manager.config))
+    template_file = manager.config.templates_root() / folder / "linux_release.x86_64"
+    if template_file.exists():
+        # With matching templates installed, the full binary export must succeed.
         exported = operations.export_project(
             manager, preset_name="Linux", output_path="build/game.x86_64", debug=False, timeout_seconds=180, backend="headless"
         )
-    except GodotMcpError as exc:
-        detail = str((exc.details or {}).get("output", "")).lower()
-        assert exc.code == "export_failed" and "template" in detail
+        binary = Path(exported["output_path"])
+        assert binary.exists() and binary.stat().st_size > 1_000_000
+        assert exported["pack_only"] is False and exported["preset"] == "Linux"
     else:
-        assert exported is not None and Path(exported["output_path"]).exists()
+        # Without templates, Godot's own message must mention templates clearly.
+        with pytest.raises(GodotMcpError) as excinfo:
+            operations.export_project(
+                manager, preset_name="Linux", output_path="build/game.x86_64", debug=False, timeout_seconds=180, backend="headless"
+            )
+        detail = str((excinfo.value.details or {}).get("output", "")).lower()
+        assert excinfo.value.code == "export_failed" and "template" in detail
 
     deleted = resolved.request("node.delete", {"node_path": "Player"})
     assert deleted["deleted"] == "Player"

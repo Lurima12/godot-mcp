@@ -134,10 +134,12 @@ def test_resolve_output_path_rules(tmp_path):
     assert absolute == (tmp_path / "outside.png").resolve()
     with pytest.raises(GodotMcpError):
         resolve_output_path(root, "../outside.png", cli_cfg)
-    flatpak_cfg = Config(config_dir=tmp_path / "cfg")
+    flatpak_cfg = Config(config_dir=tmp_path / "cfg", runtime="flatpak")
     with pytest.raises(GodotMcpError) as excinfo:
         resolve_output_path(root, "/var/tmp/godot-mcp-test-out.png", flatpak_cfg)
     assert excinfo.value.code == "path_not_visible_to_flatpak"
+    native_cfg = Config(config_dir=tmp_path / "cfg", cmd_override="godot")
+    assert resolve_output_path(root, "/var/tmp/godot-mcp-test-out.png", native_cfg).name == "godot-mcp-test-out.png"
 
 
 def test_truncate_output_keeps_tail():
