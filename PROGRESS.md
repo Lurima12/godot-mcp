@@ -2,10 +2,10 @@
 
 ```
 STATE
-milestone:      v0.2.0 Gelombang 1 + CR-1  updated: 2026-12-29  by: agent
-done:           native Flatpak/native runtime; install-templates selective verified; real binary export ELF OK; native Godot 4.8 live+headless verified; 27 tests; docs updated
-in flight:      final checks, checkpoint-v0.2.0 push, release v0.2.0
-next:           build dist, push, verify CI + clean install, publish v0.2.0
+milestone:      v0.2.0 shipped (Gelombang 1 + CR-1)  updated: 2026-12-29  by: agent
+done:           native runtime; install-templates selective verified; real binary export ELF; native Godot 4.8 live+headless verified; 27 tests; clean uvx/pipx; release v0.2.0; CI green
+in flight:      none
+next:           Gelombang 2 (Godot Xvfb render, undo + backup, GDScript error capture) when approved
 blocked by:     none
 ```
 
@@ -72,6 +72,9 @@ GitHub repository `Lurima12/godot-mcp`.
 | 2026-12-29 | Real binary export (CR-1) | `test_headless_full_workflow` with templates installed | `godot_export_project` produced 75,858,760-byte ELF `build/game.x86_64`, exit 0 |
 | 2026-12-29 | Native runtime (CR-1) | MCP stdio `serve --runtime native` with official Godot 4.8 Linux binary + native editor | STATE live; create scene/nodes/save live; fallback headless; render 160×90; native binary export 75,858,760 B ELF |
 | 2026-12-29 | Full suite 0.2.0 | `.venv/bin/python -m pytest tests/unit tests/integration -q` | 27 passed in 41.17 s; ruff clean |
+| 2026-12-29 | Clean install 0.2.0 | `scripts/clean-install-check.sh` at `773382a` | clean uvx cache + pipx venv print `godot-mcp 0.2.0` |
+| 2026-12-29 | Release v0.2.0 | `gh release create v0.2.0 dist/*` | `godot-mcp.mcpb`, `godot_mcp-0.2.0-py3-none-any.whl`, sdist at https://github.com/Lurima12/godot-mcp/releases/tag/v0.2.0 |
+| 2026-12-29 | GitHub Actions CI 0.2.0 | run 52538651248 on code commit `290c26d` | success (ruff, checkpoint gate, 25 unit tests on Python 3.12) |
 
 ## Assumptions
 
@@ -99,7 +102,7 @@ None blocking. Future decisions `D1..D4` are tracked in `ARCHITECTURE.md`.
 | Item | Value | Date |
 |---|---|---|
 | Headless bridge ready time | 0.664 s (first test project start) | 2026-12-29 |
-| Unit + integration suite duration | 38.45 s initial; 43.52 s after PCK export test (20 tests; real Flatpak, live GUI window) | 2026-12-29 |
+| Unit + integration suite duration | 38.45 s initial; 43.52 s after PCK export test; 41.17 s (27 tests, 0.2.0, real Flatpak + native export) | 2026-12-29 |
 | Integration suite only | 30.46 s (2 tests) | 2026-12-29 |
 | Render 320×180, Forward+ | 320×180 PNG, exit 0, under 30 s timeout | 2026-12-29 |
 

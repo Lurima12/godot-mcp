@@ -35,6 +35,14 @@ SemVer and documentation/checkpoint entries use ISO dates.
   server rejection, template roots. Integration test now performs a real Linux
   binary export when templates are installed.
 
+### Release (2026-12-29)
+- GitHub release `v0.2.0` with `godot-mcp.mcpb`, wheel, and sdist:
+  https://github.com/Lurima12/godot-mcp/releases/tag/v0.2.0
+- Clean uvx/pipx installs print `godot-mcp 0.2.0`; CI run 52538651248 (Python
+  3.12, 25 unit tests + ruff + gate) passed on code commit `290c26d`. CI-only
+  test fixes: force Flatpak runtime and mock Flatpak availability in the config
+  unit test so it runs on runners without Flatpak/Godot.
+
 ### Verified (2026-12-29)
 - `install-templates --platform linux` on Flatpak Godot 4.8: installed
   `version.txt`, `linux_debug.x86_64`, `linux_release.x86_64` into
