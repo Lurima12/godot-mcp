@@ -15,6 +15,7 @@ def test_config_defaults_and_paths(tmp_path, monkeypatch):
         if key.startswith("GODOT_MCP_"):
             monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("GODOT_MCP_CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setenv("GODOT_MCP_RUNTIME", "flatpak")  # no Flatpak/native Godot needed on CI
     cfg = Config.from_env()
     assert cfg.backend == "auto"
     assert cfg.flatpak_app == "org.godotengine.Godot"
