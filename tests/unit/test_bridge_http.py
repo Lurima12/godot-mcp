@@ -34,12 +34,12 @@ class FakeBridge(threading.Thread):
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(8)
         self.port = self.sock.getsockname()[1]
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         self.received_tokens: list[str] = []
 
     def run(self):
         self.sock.settimeout(0.1)
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             try:
                 conn, _ = self.sock.accept()
             except TimeoutError:
@@ -85,7 +85,7 @@ class FakeBridge(threading.Thread):
         return {"id": rid, "ok": False, "error": {"code": "unknown_action", "message": "?"}}
 
     def close(self):
-        self._stop.set()
+        self._stop_event.set()
         try:
             self.sock.close()
         except OSError:
