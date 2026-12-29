@@ -250,3 +250,81 @@ tests, ruff, and the check-only gate on pushes and pull requests.
   `godot_backup_project` (zip under `backups/projects/`) or git before large
   changes. Rendering on a desktop uses a short-lived window; headless rendering
   needs `gamescope` installed on the host for the virtual display.
+
+## Remaining limitations and backlog (2026-12-30)
+
+Work on these continues on 2026-12-30 with the owner. Nothing here is started
+yet; v0.3.0 is the current shipped behavior. The task IDs match `PROGRESS.md`.
+
+### G-1 — Live editor Undo/Redo integration
+
+- **Today:** live `node.add` / `node.set` / `node.delete` mutate the scene
+  directly and are not in Godot's editor Undo/Redo history. `godot_backup_project`
+  and git are the recovery path; `docs/TOOLS.md` and README say so.
+- **Proposed approach:** in live mode build `EditorUndoRedoManager` actions via
+  `EditorInterface.get_editor_undo_redo()` and register do/undo methods for
+  adding/removing nodes and setting old/new property dictionaries. Keep property
+  validation before creating the action so failed calls stay atomic. Decide
+  whether renames are undoable as part of `node.set` and how scene unsaved marks
+  behave after undo. Scripts, scene open/save, and headless mode are out of scope.
+- **Test plan:** live editor test — add a node, edit a property, delete it, call
+  editor undo/redo between steps, assert node/property state and that the bridge
+  stays alive; verify existing live tests and duplicate-name checks.
+- **Risk:** UndoRedo actions hold object references; actions must not leak freed
+  nodes, and undo after plugin reload is not guaranteed.
+
+### G-2 — Full export-template archive and non-Linux exports
+
+- **Today:** `install-templates --platform linux` is verified end-to-end
+  (selective ZIP-range download of 3 members, CRC checks, real 64-bit Linux ELF
+  export). `--platform all` (full ~1.35 GB TPZ with official SHA-512/SHA-256
+  verification) and non-Linux binary exports have unit coverage only; the
+  full-archive download was deliberately not run on the build machine.
+- **Proposed approach:** in a session with time/disk, run
+  `godot-mcp install-templates --platform all --force`, confirm checksum and
+  extraction against the official 4.8-stable TPZ, and record results. Then
+  export Windows x86_64 (selective `windows` templates ~70 MB compressed) and
+  Web or macOS as a second platform; verify artifacts/sizes. Exercise the
+  pre-release path with `--archive` against a matching/non-matching `version.txt`
+  to confirm `template_version_mismatch`.
+- **Watch-outs:** GitHub unauthenticated API rate limits (use `GITHUB_TOKEN`/`gh`
+  for metadata if needed); disk space ~1.6 GB during `all`; do not commit TPZ
+  files.
+
+### G-3 — Virtual rendering without host gamescope
+
+- **Today:** `display="virtual"` runs Godot under
+  `gamescope --backend headless --xwayland-count 1`; Flatpak Godot reaches the
+  Xwayland server through the X11 socket. Verified 160×90 PNG with no host
+  `DISPLAY`/`WAYLAND_DISPLAY`. If gamescope is absent, `auto` returns
+  `no_display_available` and explicit virtual returns `virtual_display_unavailable`.
+- **Proposed approach:** probe for alternative virtual X servers (for example
+  `Xvfb`/`xvfb-run`, or a gamescope binary inside a Flatpak SDK if available) and
+  wrap the capture command similarly, passing `DISPLAY` through Flatpak's X11
+  socket. Verify on a machine/session without gamescope before claiming support.
+  Keep `gamescope` as the documented preferred backend and preserve honest error
+  codes if no virtual backend is available.
+- **Out of scope:** changing Godot's `--headless` dummy renderer; bundling a
+  compositor inside the wheel.
+
+### G-4 — Multiple live Godot editors on one config directory
+
+- **Today:** headless sessions are isolated (`headless-<id>.{token,port,ready}`),
+  but the live editor plugin writes a single `~/.config/godot-mcp/live.json`.
+  Two Godot editor instances sharing one config dir would overwrite/race that
+  file.
+- **Proposed approach:** either write discovery files keyed by pid/port and have
+  `probe_live` select by project path or explicit selector, or detect multiple
+  entries and return a clear ambiguity error with the candidate projects; keep
+  the token in `live.token` (0600) and never put it in discovery JSON. Update
+  `doctor` and README/DEVELOPMENT concurrency notes.
+- **Test plan:** launch two live editors with separate projects under different
+  `GODOT_MCP_CONFIG_DIR` values first (baseline), then sharing one config dir;
+  assert both are discoverable or clearly selectable, and `auto` never silently
+  edits the wrong project.
+
+### Not planned as part of this backlog
+
+- Bundling Godot binaries or export templates in the package/repo.
+- Supporting Godot 3.x.
+- Replacing the stdio/HTTP transports or the MCP SDK version line.

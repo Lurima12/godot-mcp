@@ -298,4 +298,6 @@ Found a bug or want a tool added? Open an issue:
 The issue templates ask for `godot-mcp doctor` output, your Godot version, and
 the steps to reproduce. Never include tokens or private project content.
 Tool reference and developer details live in [`docs/TOOLS.md`](docs/TOOLS.md)
-and [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
+and [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md). Known limitations and the
+2026-12-30 work plan are tracked in
+[Remaining limitations and backlog](docs/DEVELOPMENT.md#remaining-limitations-and-backlog-2026-12-30).

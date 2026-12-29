@@ -2,16 +2,16 @@
 
 ```
 STATE
-milestone:      v0.3.0 shipped (Gelombang 2–3 + CR-2)  updated: 2026-12-29  by: agent
-done:           gamescope virtual render; GDScript Logger capture; backup zip; per-session headless isolation; 29 tests; clean uvx/pipx; release v0.3.0; CI green
-in flight:      none
-next:           none — remaining known limitations documented (Godot live undo, full 1.35 GB template archive, non-Linux exports)
+milestone:      v0.3.0 shipped; backlog documented  updated: 2026-12-29  by: agent
+done:           gamescope virtual render; GDScript Logger capture; backup zip; per-session headless isolation; 29 tests; clean uvx/pipx; release v0.3.0; CI green; remaining limitations + backlog written
+in flight:      none (code frozen; documentation-only change)
+next:           2026-12-30: work the backlog below — G-1 Godot live undo, G-2 full template archive + non-Linux exports, G-3 virtual render fallback without gamescope, G-4 live discovery multi-instance
 blocked by:     none
 ```
 
 ## Summary
 
-MCP server for Godot 4.8 Flatpak: typed tools plus GDScript fallback, headless
+MCP server for Godot 4.8 (Flatpak or native Linux build): typed tools plus GDScript fallback, headless
 and live editor-plugin backends, stdio and authenticated Streamable HTTP,
 `uvx`/`pipx`/`.mcpb` packaging, user README, docs, issue templates, and private
 GitHub repository `Lurima12/godot-mcp`.
@@ -105,6 +105,22 @@ None blocking. Future decisions `D1..D4` are tracked in `ARCHITECTURE.md`.
 - Live bridge node edits are still not added to Godot's editor Undo/Redo stack;
   `godot_backup_project` (zip under `backups/projects/`) and git are the recovery
   path. GDScript runtime errors are now captured in the tool result.
+- Live discovery uses one `live.json` per config dir; multiple Godot editors
+  sharing a config dir are not individually addressable (headless sessions are
+  already isolated with `headless-<id>.*`).
+
+## Backlog — next session (2026-12-30)
+
+Owner will continue tomorrow to fix the remaining limitations. Do not start
+these without the owner's go-ahead; detailed notes are in
+`docs/DEVELOPMENT.md#remaining-limitations-and-backlog-2026-12-30`.
+
+| ID | Limitation to fix | Approach / files | Done when |
+|---|---|---|---|
+| G-1 | Live node/scene edits bypass Godot's editor Undo/Redo stack. | Route live `node.add` / `node.set` / `node.delete` through `EditorInterface.get_editor_undo_redo()` do/undo methods; keep validation-before-mutation; backup tool remains. Files: `bridge_actions.gd`, live integration test, `docs/TOOLS.md`. | Live integration test adds, edits, and deletes a node, then calls editor undo/redo and verifies each state; bridge stays alive; non-live behavior unchanged. |
+| G-2 | Full `install-templates --platform all` and non-Linux exports unverified. | Run real 1.35 GB TPZ download + checksum verification + extraction on a machine with space/time; verify at least Windows x86_64 binary export from Linux; test pre-release `--archive`. Files: `templates.py`, integration tests, docs. | Real `--platform all` install succeeds with verified checksum; at least one non-Linux export produces a real artifact; results recorded in PROGRESS. |
+| G-3 | Virtual rendering depends on host `gamescope`. | Detect additional virtual display backends (Xvfb or other X server) when gamescope is absent; keep clear error/hint and `display="auto"` behavior; test in an environment without gamescope. Files: `operations.py`, unit/integration tests, docs. | Rendering works without a desktop display and without gamescope when an alternate backend is installed, or the limitation is confirmed unavoidable and documented with exact alternatives. |
+| G-4 | One live Godot editor per config dir (`live.json`). | Extend live discovery to multiple editor instances (e.g., per-port discovery files or registry with pid/project selectors) or define explicit instance selection; keep tokens secure. Files: `plugin.gd`, `bridge.py`, `backends.py`, tests, docs. | Two Godot editors sharing one config dir can both be discovered, or the tool reports an explicit, documented selection error instead of racing. |
 
 ## Measurements
 

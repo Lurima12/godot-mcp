@@ -6,6 +6,12 @@ SemVer and documentation/checkpoint entries use ISO dates.
 
 ## [Unreleased]
 
+### Documentation
+- 2026-12-29: Recorded the remaining limitations and the 2026-12-30 backlog
+  (G-1 live editor undo, G-2 full templates archive + non-Linux exports, G-3
+  gamescope-free virtual render, G-4 multiple live editors) in `PROGRESS.md`,
+  `docs/DEVELOPMENT.md`, and the README. No code or behavior changes.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added (Gelombang 2–3, CR-2)
