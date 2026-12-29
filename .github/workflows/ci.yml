@@ -19,8 +19,8 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: |
-          uv venv
-          uv pip install -e . pytest ruff
+          uv venv --clear
+          uv pip install --python .venv/bin/python -e . pytest ruff
       - name: Lint
         run: .venv/bin/ruff check src tests scripts
       - name: Docs and secret gate
