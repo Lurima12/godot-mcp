@@ -18,6 +18,7 @@ from .errors import GodotMcpError
 
 BackendMode = Literal["auto", "live", "headless"]
 DisplayMode = Literal["headless", "windowed"]
+RenderDisplay = Literal["auto", "window", "virtual"]
 
 INSTRUCTIONS = (
     "Controls Godot 4.8 projects through a headless engine process or a live editor bridge. "
@@ -52,6 +53,11 @@ def create_server(config: Config | None = None, manager: BackendManager | None =
     )
 
     # --- project lifecycle -------------------------------------------------------------
+    @server.tool()
+    def godot_backup_project(label: str | None = None, backend: BackendMode = "auto") -> dict[str, Any]:
+        """Create a zip backup of the open project under the server config backups/projects folder (excludes .godot, .git, node_modules)."""
+        return _call(operations.backup_project, mgr, label, backend)
+
     @server.tool()
     def godot_get_state(backend: BackendMode = "auto") -> dict[str, Any]:
         """Show the resolved backend, Godot version, open project, current/open scenes, and live/headless status."""
@@ -262,9 +268,15 @@ def create_server(config: Config | None = None, manager: BackendManager | None =
         height: int = 648,
         frames: int = 3,
         timeout_seconds: float = 30,
+        display: RenderDisplay = "auto",
         backend: BackendMode = "auto",
     ) -> dict[str, Any]:
-        """Render one frame of a scene (or the current/main scene) to PNG via a short-lived windowed Godot process."""
+        """Render one frame of a scene (or the current/main scene) to PNG.
+
+        display='auto' uses a short-lived window on a desktop, or a gamescope headless virtual display
+        when no desktop display is available. 'window' forces the visible window; 'virtual' forces
+        gamescope headless + Xwayland (no visible window, needs gamescope on the host).
+        """
 
         def run():
             return operations.render_scene(
@@ -276,6 +288,7 @@ def create_server(config: Config | None = None, manager: BackendManager | None =
                 frames=frames,
                 timeout_seconds=timeout_seconds,
                 backend=backend,
+                display=display,
             )
 
         return _call(run)

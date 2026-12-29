@@ -188,6 +188,25 @@ def test_headless_full_workflow(manager, home_tmp):
     with pytest.raises(GodotMcpError) as excinfo:
         resolved.request("script.execute", {"code": "return )broken("})
     assert excinfo.value.code == "script_compile_failed"
+    assert "GDScript compilation failed" in excinfo.value.message
+
+    # Runtime GDScript errors are captured through a Logger instead of only appearing in the log.
+    runtime_error = resolved.request("script.execute", {"code": "var nothing = null\nreturn nothing.some_property"})
+    assert runtime_error["result"] is None
+    assert runtime_error["errors"], "expected captured GDScript runtime error"
+    assert any("some_property" in str(item.get("message", "")) for item in runtime_error["errors"])
+
+    # Project backup: zipped project without cache/VCS folders.
+    import zipfile
+
+    backup = operations.backup_project(manager, "before-assets", "headless")
+    backup_path = Path(backup["path"])
+    assert backup_path.exists() and backup["file_count"] >= 2
+    assert backup_path == (home_tmp / "config" / "backups" / "projects").resolve() / backup_path.name
+    with zipfile.ZipFile(backup_path) as archive:
+        names_in_backup = set(archive.namelist())
+    assert "project.godot" in names_in_backup and "scenes/main.tscn" in names_in_backup
+    assert not any(name.startswith(".godot/") for name in names_in_backup)
 
     assets_dir = project / "assets"
     assets_dir.mkdir()
@@ -229,6 +248,26 @@ def test_headless_full_workflow(manager, home_tmp):
     assert output.exists() and output.stat().st_size > 500
     assert (rendered["width"], rendered["height"]) == (320, 180)
     assert _png_size(output) == (320, 180)
+    assert rendered["display"] == "window"  # a desktop session is available in this test
+
+    import shutil as _shutil
+
+    if _shutil.which("gamescope"):
+        virtual = operations.render_scene(
+            manager,
+            output_path="renders/virtual.png",
+            scene=None,
+            width=160,
+            height=90,
+            frames=3,
+            timeout_seconds=45,
+            backend="headless",
+            display="virtual",
+        )
+        virtual_path = Path(virtual["output_path"])
+        assert virtual["display"] == "virtual" and virtual["display_requested"] == "virtual"
+        assert virtual_path.exists() and _png_size(virtual_path) == (160, 90)
+        assert "GODOT_MCP_RENDERED" in virtual["output"]
 
     with pytest.raises(GodotMcpError) as excinfo:
         operations.export_project(manager, preset_name=None, output_path=None, debug=False, timeout_seconds=60, backend="headless")
@@ -270,6 +309,35 @@ def test_headless_full_workflow(manager, home_tmp):
     assert deleted["deleted"] == "Player"
     resolved.request("scene.save", {})
     assert "Player" not in [child["name"] for child in resolved.request("scene.tree", {"max_depth": 1})["tree"]["children"]]
+
+
+@requires_app
+def test_two_headless_sessions_share_one_config_dir(home_tmp):
+    from godot_mcp.config import Config
+
+    shared = Config(backend="headless", config_dir=home_tmp / "shared-config", timeout=30)
+    first = BackendManager(shared)
+    second = BackendManager(shared)
+    try:
+        project_a = home_tmp / "project-a"
+        project_b = home_tmp / "project-b"
+        operations.create_project(first, str(project_a), "Project A", "headless")
+        operations.create_project(second, str(project_b), "Project B", "headless")
+        state_a = first.get_state("headless")
+        state_b = second.get_state("headless")
+        assert Path(state_a["project_path"]) == project_a.resolve()
+        assert Path(state_b["project_path"]) == project_b.resolve()
+        ready_files = sorted(p.name for p in (home_tmp / "shared-config").glob("headless-*.ready"))
+        assert len(ready_files) == 2 and all(name != "headless.ready" for name in ready_files)
+        resolved_a = first.resolve("headless")
+        resolved_b = second.resolve("headless")
+        resolved_a.request("scene.create", {"path": "main.tscn", "root_name": "RootA"})
+        resolved_b.request("scene.create", {"path": "main.tscn", "root_name": "RootB"})
+        assert resolved_a.request("state")["current_scene_root"] == "RootA"
+        assert resolved_b.request("state")["current_scene_root"] == "RootB"
+    finally:
+        first.close()
+        second.close()
 
 
 @requires_app

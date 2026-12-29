@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import os
+import re
+import shutil
 import signal
 import struct
 import subprocess
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -99,6 +103,66 @@ def _save_before_change(resolved: ResolvedBackend) -> list[str]:
     if isinstance(saved, str) and saved:
         return [saved]
     return []
+
+
+BACKUP_EXCLUDED_DIRS = {".godot", ".git", "__pycache__", "node_modules"}
+
+
+def _safe_label(label: str | None) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", (label or "").strip()).strip("-._")
+    return cleaned[:48]
+
+
+def create_project_backup(project_root: Path, backup_root: Path, label: str | None = None) -> dict[str, Any]:
+    """Zip project files (excluding caches/VCS) into backup_root and return details."""
+    backup_root.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(backup_root, 0o700)
+    except OSError:
+        pass
+    stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
+    safe = _safe_label(label)
+    base = f"{project_root.name}-{stamp}" + (f"-{safe}" if safe else "")
+    target = backup_root / f"{base}.zip"
+    counter = 1
+    while target.exists():
+        counter += 1
+        target = backup_root / f"{base}-{counter}.zip"
+    partial = target.with_suffix(".zip.part")
+    files = 0
+    source_bytes = 0
+    try:
+        with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+            for dirpath, dirnames, filenames in os.walk(project_root, followlinks=False):
+                dirnames[:] = sorted(d for d in dirnames if d not in BACKUP_EXCLUDED_DIRS)
+                for filename in sorted(filenames):
+                    full = Path(dirpath) / filename
+                    if full.is_symlink() or not full.is_file():
+                        continue
+                    relative = full.relative_to(project_root)
+                    archive.write(full, relative.as_posix())
+                    files += 1
+                    source_bytes += full.stat().st_size
+        os.replace(partial, target)
+        os.chmod(target, 0o600)
+    finally:
+        partial.unlink(missing_ok=True)
+    return {
+        "path": str(target),
+        "file_size_bytes": target.stat().st_size,
+        "source_size_bytes": source_bytes,
+        "file_count": files,
+        "project_path": str(project_root),
+        "label": safe or None,
+        "excluded_dirs": sorted(BACKUP_EXCLUDED_DIRS),
+    }
+
+
+def backup_project(manager: BackendManager, label: str | None, backend: str) -> dict[str, Any]:
+    resolved = manager.resolve(backend)
+    result = create_project_backup(resolved.project, manager.config.backups_dir / "projects", label)
+    result["backend"] = resolved.mode
+    return result
 
 
 def create_project(manager: BackendManager, path: str, name: str | None, backend: str) -> dict[str, Any]:
@@ -287,6 +351,33 @@ def _png_dimensions(path: Path) -> tuple[int, int] | None:
     return int(width), int(height)
 
 
+def _resolve_render_display(display: str) -> str:
+    """Pick windowed (visible brief window) or virtual (gamescope headless + Xwayland)."""
+    value = (display or "auto").strip().lower()
+    if value not in ("auto", "window", "virtual"):
+        raise GodotMcpError("invalid_params", "display must be 'auto', 'window', or 'virtual'")
+    if value == "window":
+        return "window"
+    gamescope = shutil.which("gamescope")
+    if value == "virtual":
+        if not gamescope:
+            raise GodotMcpError(
+                "virtual_display_unavailable",
+                "display='virtual' needs gamescope on the host, but it was not found on PATH.",
+                hint="Install gamescope (for example `sudo apt install gamescope`) or use display='window' on a desktop session.",
+            )
+        return "virtual"
+    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        return "window"
+    if gamescope:
+        return "virtual"
+    raise GodotMcpError(
+        "no_display_available",
+        "Rendering needs a display, and gamescope is not installed for virtual headless rendering.",
+        hint="Run on a desktop session, install gamescope so display='auto' can use its headless backend, or use pack_only exports.",
+    )
+
+
 def render_scene(
     manager: BackendManager,
     *,
@@ -297,10 +388,12 @@ def render_scene(
     frames: int,
     timeout_seconds: float,
     backend: str,
+    display: str = "auto",
 ) -> dict[str, Any]:
     resolved = manager.resolve(backend)
     root = resolved.project
     timeout = _bounded_seconds(timeout_seconds, "timeout_seconds", 1, 600)
+    display_used = _resolve_render_display(display)
     if not (64 <= width <= 4096) or not (64 <= height <= 4096):
         raise GodotMcpError("invalid_params", "width and height must be between 64 and 4096")
     if not (1 <= frames <= 30):
@@ -344,6 +437,25 @@ def render_scene(
         str(frames),
     ]
     cmd, env = manager.config.build_command(args, extra_env=manager.config.bridge_extra_env())
+    if display_used == "virtual":
+        gamescope = shutil.which("gamescope") or "gamescope"
+        env = dict(env)
+        # Run gamescope headless with its own Xwayland; do not let it pick up a host display.
+        env.pop("DISPLAY", None)
+        env.pop("WAYLAND_DISPLAY", None)
+        cmd = [
+            gamescope,
+            "--backend",
+            "headless",
+            "--xwayland-count",
+            "1",
+            "-W",
+            str(width),
+            "-H",
+            str(height),
+            "--",
+            *cmd,
+        ]
     proc = run_process(cmd, env, timeout, cwd=root)
     dimensions = _png_dimensions(output) if output.exists() else None
     if proc.timed_out or proc.exit_code != 0 or dimensions is None:
@@ -352,10 +464,11 @@ def render_scene(
         except OSError:
             pass
         reason = "timed out" if proc.timed_out else f"failed with exit code {proc.exit_code}"
+        mode_hint = "virtual display (gamescope headless)" if display_used == "virtual" else "a windowed display"
         raise GodotMcpError(
             "render_failed",
-            f"Godot render {reason}. Rendering needs a working display; it opens a short-lived window.",
-            details={"output": proc.output, "scene": scene_res, "timed_out": proc.timed_out},
+            f"Godot render {reason} using {mode_hint}.",
+            details={"output": proc.output, "scene": scene_res, "timed_out": proc.timed_out, "display": display_used},
         )
     return {
         "backend": resolved.mode,
@@ -367,6 +480,8 @@ def render_scene(
         "requested_width": width,
         "requested_height": height,
         "frames": frames,
+        "display": display_used,
+        "display_requested": display,
         "exit_code": proc.exit_code,
         "output": proc.output,
         "saved_before_render": saved,

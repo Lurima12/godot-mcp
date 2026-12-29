@@ -154,6 +154,29 @@ def test_verify_file_checksums(tmp_path):
     assert _verify_file(path, {}) is False
 
 
+def test_render_display_selection(monkeypatch):
+    from godot_mcp.operations import _resolve_render_display
+
+    monkeypatch.setenv("DISPLAY", ":0")
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    assert _resolve_render_display("auto") == "window"
+    assert _resolve_render_display("window") == "window"
+    monkeypatch.setattr("godot_mcp.operations.shutil.which", lambda name: None)
+    with pytest.raises(GodotMcpError) as excinfo:
+        _resolve_render_display("virtual")
+    assert excinfo.value.code == "virtual_display_unavailable"
+    monkeypatch.delenv("DISPLAY", raising=False)
+    with pytest.raises(GodotMcpError) as excinfo:
+        _resolve_render_display("auto")
+    assert excinfo.value.code == "no_display_available"
+    monkeypatch.setattr("godot_mcp.operations.shutil.which", lambda name: "/usr/bin/gamescope")
+    assert _resolve_render_display("auto") == "virtual"
+    assert _resolve_render_display("virtual") == "virtual"
+    with pytest.raises(GodotMcpError) as excinfo:
+        _resolve_render_display("bogus")
+    assert excinfo.value.code == "invalid_params"
+
+
 def test_remote_zip_rejects_non_range_server(monkeypatch):
     class FakeResponse:
         status = 200

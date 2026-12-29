@@ -10,6 +10,10 @@ v0.2.0. Facts marked **verified** were observed on the owner's machine.
   as Flatpak; prioritize live mode; close Gelombang 1 limitations (Godot template
   installer + real binary export, Blender dynamic add-on path, Blender background
   worker for live render/export). Approved with "Lanjutkan progress terinterupsi".
+- **CR-2 (owner, 2026-12-29, "Lanjut sampai beres"):** close Gelombang 2–3:
+  windowless Godot rendering via gamescope virtual display, GDScript runtime
+  error capture, project backup tool, and per-session headless file isolation.
+  Released as v0.3.0.
 
 ## Audience and goal
 
@@ -72,10 +76,11 @@ and omitted from the rows below.
 | `godot_list_assets` | `path="."` | Files under the project subtree with extension, size, and import sibling flag. |
 | `godot_import_assets` | — | Runs an import pass (`--import` headless, filesystem scan live). |
 | `godot_run_project` | `scene?`, `timeout_seconds=15`, `display="headless"` | Runs the project/scene, returns exit code, output, timeout flag. |
-| `godot_render_scene` | `output_path`, `scene?`, `width=1152`, `height=648`, `frames=3`, `timeout_seconds=30` | Renders a frame to PNG in a temporary windowed Godot process; returns image dimensions. |
+| `godot_render_scene` | `output_path`, `scene?`, `width=1152`, `height=648`, `frames=3`, `timeout_seconds=30`, `display="auto"\|"window"\|"virtual"` | Renders a frame to PNG. `window`: brief visible Godot window (desktop). `virtual`: gamescope headless + Xwayland capture with no visible window/display. `auto`: window on desktop, else virtual when gamescope is installed. Returns actual dimensions and `display`/`display_requested`. |
+| `godot_backup_project` | `label?` | Zips project files (excluding `.godot`, `.git`, `node_modules`, `__pycache__`, symlinks) under `<config>/backups/projects/` with mode `0600`; returns path, sizes, file count. |
 | `godot_list_export_presets` | — | Presets parsed from `export_presets.cfg`. |
 | `godot_export_project` | `preset_name?`, `output_path?`, `debug=False`, `pack_only=False`, `timeout_seconds=300` | Runs Godot's exporter and returns exit code and output. `pack_only=true` exports a `.pck` resource pack without needing export templates; release/debug binaries need matching templates. |
-| `godot_execute_script` | `code`, `timeout_seconds=30` | Runs GDScript fallback in the backend; returns `result` (JSON-converted). |
+| `godot_execute_script` | `code`, `timeout_seconds=30` | Runs GDScript fallback in the backend; returns `result` (JSON-converted), `mode`, and `errors` captured by a Godot `Logger` during compilation/execution. Compile errors include Godot's error text. |
 
 Paths inside the project are project-relative (`res://` accepted and normalized);
 host paths are used for project roots and output files. `godot_execute_script`
@@ -126,4 +131,6 @@ R1 typed Godot tools; R2 not applicable (Blender repo); R3 modes; R4 MCP
 transports; R5 security; R6 packaging; R7 README/docs split; R8 GitHub hygiene;
 R9 documentation updates and checkpoint commits/tags; R10 Flatpak or native
 runtime auto-detection and explicit override (CR-1); R11 export-template
-installer with selective verified download and real binary export (CR-1).
+installer with selective verified download and real binary export (CR-1);
+R12 windowless gamescope render path, GDScript runtime error capture, project
+backup zip, and per-session headless isolation (CR-2).

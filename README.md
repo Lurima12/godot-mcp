@@ -17,6 +17,8 @@ MCP-capable client: Claude, ChatGPT, Cursor, Grok, and others.
     editor plugin.
   - In the default `auto` mode, the server uses the live editor when it is
     running and falls back to headless otherwise.
+- **Zippable project backup** (`godot_backup_project`) for recovery before large
+  changes.
 - **stdio** for local clients and **Streamable HTTP with required bearer
   authentication** for remote-capable clients.
 
@@ -62,8 +64,12 @@ Things you can ask your assistant:
 - For a full binary export: an export preset in your project (`Project >
   Export`) and matching **export templates** (see
   [Export templates](#export-templates) below). A pack-only export (`.pck`)
-  works without templates. Rendering a frame opens a short-lived Godot window,
-  so it needs a working display.
+  works without templates.
+- For rendering: a desktop display (a short-lived window is used), or
+  [`gamescope`](https://github.com/ValveSoftware/gamescope) on the host for
+  windowless rendering. With gamescope, `display="auto"` uses its headless
+  backend + Xwayland when no desktop display is present, and
+  `display="virtual"` forces it even on a desktop.
 
 This repository is private. Sign in to GitHub once with `gh auth login`
 (choose HTTPS) so `uvx`, `pipx`, and `git` can read it.
@@ -246,7 +252,17 @@ godot-mcp serve --transport http --host 127.0.0.1 --port 8765
   files match what you see. Other edits stay unsaved until you ask the
   assistant to save.
 - **Script execution is unrestricted** inside the Godot process and runs with
-  your user permissions. Only connect clients you trust.
+  your user permissions. Only connect clients you trust. Compile errors and
+  runtime GDScript errors from `godot_execute_script` are reported in the tool
+  result (`script_compile_failed` or the `errors` array); infinite loops still
+  hang Godot.
+- **Use backups.** `godot_backup_project` zips project files (excluding
+  `.godot/`, `.git/`, `node_modules/`) into
+  `~/.config/godot-mcp/backups/projects/`. It complements, not replaces, git.
+- **Concurrent MCP servers:** headless sessions use per-session token/port/ready
+  files, so two server processes can share one config folder. The live editor
+  plugin has a single discovery file per config folder, so run one live bridge
+  per config dir.
 - **Tokens are passwords.** Bridge traffic stays on `127.0.0.1`,
   `~/.config/godot-mcp/live.token` is mode `600`, and HTTP always requires a
   bearer token. Never commit or paste tokens, and use TLS for remote access.
@@ -265,10 +281,11 @@ godot-mcp serve --transport http --host 127.0.0.1 --port 8765
 | Live bridge is not detected (`live_bridge_unavailable`) | Run `godot-mcp install-bridge --project <your-project>` and **restart** Godot. Look for `godot-mcp live bridge listening` in the editor Output panel. `godot-mcp doctor` shows whether the live bridge answers. |
 | `project_mismatch` | Your Godot editor has a different project open than the path requested. Open that project in Godot, or ask the assistant to use `backend="headless"`. |
 | Headless project will not start | Check `~/.config/godot-mcp/headless.log`. Make sure the project folder contains `project.godot` and is under your home directory. |
-| Render fails | Rendering needs a graphical display (it opens a brief Godot window) and an output path under your home directory. Check the error text for Godot's message. |
+| Render fails | On a desktop, `display="auto"` opens a brief Godot window; on a headless server install `gamescope` so `auto` uses the headless virtual display (or pass `display="virtual"`). In Flatpak mode the output path must be under your home directory. Check the error text for Godot's message; `no_display_available` / `virtual_display_unavailable` point to the display setup. |
 | Export fails with "No export template found" | Run `godot-mcp install-templates --platform linux` (or your target platform), or install templates in Godot via `Editor > Manage Export Templates`; the project also needs a preset in `export_presets.cfg` (`Project > Export`). Or ask the assistant for a **pack-only** export (`pack_only=true`), which produces a `.pck` without templates. |
 | `install-templates` fails to detect or download | Check `godot-mcp doctor` runtime. Root causes: network/proxy issues, unsupported pre-release version (use `--archive`), no disk space, or checksum mismatch for `--platform all` (retry; do not use unverified archives). Selective mode needs a server that supports HTTP Range (GitHub's release asset host does). |
-| GDScript compile failed | The dynamic script has a syntax error. The message includes Godot's error code; check the editor Output panel or `headless.log`. In live mode, methods on attached non-`@tool` scripts do not run inside the editor. |
+| GDScript compile failed | The dynamic script has a syntax error. The message includes Godot's error text and code. Runtime errors are returned in the `errors` array of the result. In live mode, methods on attached non-`@tool` scripts do not run inside the editor. |
+| I want to undo a big AI edit | `godot_backup_project` zips the project before changes; restore by unzipping. Live bridge node edits are not added to Godot's Undo/Redo stack. |
 | Token permission error | Run `godot-mcp install-bridge --project <your-project>` to repair `live.token`, or `chmod 600 ~/.config/godot-mcp/http.token`. |
 | HTTP client gets `401 Unauthorized` | Send `Authorization: Bearer <token>`, using the token from `~/.config/godot-mcp/http.token` (or `GODOT_MCP_HTTP_TOKEN`). |
 | Anything else | Run `godot-mcp doctor` and include its output (no secrets) in a bug report. |

@@ -6,6 +6,43 @@ SemVer and documentation/checkpoint entries use ISO dates.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+### Added (Gelombang 2–3, CR-2)
+- **Windowless Godot rendering:** `godot_render_scene(..., display="auto"|"window"|"virtual")`.
+  `virtual` runs the capture command under `gamescope --backend headless --xwayland-count 1`
+  with host DISPLAY/WAYLAND variables removed, using gamescope's Xwayland display.
+  Verified with Flatpak Godot 4.8 at 160×90 without host display variables; `auto`
+  uses a desktop window when available, otherwise gamescope if installed, else
+  returns `no_display_available`; explicit virtual without gamescope returns
+  `virtual_display_unavailable`. Unit test covers display selection errors.
+- **GDScript runtime error capture:** `script.execute` attaches a `Logger`
+  (`OS.add_logger`/`OS.remove_logger`) around compile+run. Results include an
+  `errors` array (`function`, `file`, `line`, `code`, `message`, `type`); compile
+  failures include Godot's error text. Verified with a deliberate null-property
+  runtime error (`result: null`, captured message).
+- **Project backups:** new tool `godot_backup_project(label?)` zips project files
+  (excluding `.godot`, `.git`, `node_modules`, `__pycache__`, symlinks) to
+  `<config>/backups/projects/<project>-<UTC>[-label].zip` mode `0600`. Integration
+  test verifies zip contents/exclusions; unit-tested via integration + helper.
+- **Headless session isolation:** each managed headless process uses a random id
+  and `headless-<id>.token` (0600) / `.port` / `.ready` files, passed via
+  `GODOT_MCP_HEADLESS_ID`; `headless_main.gd` supports both session and legacy
+  fixed names. Two `BackendManager`s sharing one config dir run independent
+  projects; closing one leaves the other alive (integration test added). Doctor
+  scans `headless*.ready`.
+- Tests: 26 unit + 3 integration (29 total), all passing. `doctor` unchanged in
+  shape except headless list `ready_files`.
+
+### Known limitations (0.3.0)
+- Live bridge node edits are still not added to Godot's editor Undo/Redo stack;
+  `godot_backup_project` and git are the recovery path.
+- Virtual rendering requires host `gamescope`; it is not bundled and was verified
+  on this machine's Flatpak + Intel GPU setup. Desktop window rendering remains
+  the default when a display exists.
+- Full-archive `--platform all` download (1.35 GB) and non-Linux binary exports
+  were not run.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

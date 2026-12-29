@@ -122,6 +122,39 @@ Flatpak runtime is sandboxed: path checks (`path_not_visible_to_flatpak`), the
   and local archive extraction are unit-tested; the 1.35 GB `--platform all`
   download itself was not run on this machine.
 
+## Rendering: window, virtual display, and error capture
+
+- `godot_render_scene(display="auto"|"window"|"virtual")`: `window` runs the capture script in a
+  short-lived Godot process; `virtual` runs the Godot command under
+  `gamescope --backend headless --xwayland-count 1 -W <w> -H <h> -- ...` with
+  `DISPLAY`/`WAYLAND_DISPLAY` removed from the environment so gamescope uses its own
+  Xwayland server. Flatpak Godot connects to that Xwayland server through its X11
+  socket. Verified on this machine with Flatpak Godot 4.8 at 160×90 with both
+  display variables unset (`GODOT_MCP_RENDERED ... 160x90`). `auto` prefers the
+  window on desktop sessions and falls back to `virtual` when no display exists
+  and `gamescope` is on PATH; otherwise it returns `no_display_available`.
+  `gamescope` is a host dependency (not bundled).
+- `godot_execute_script` attaches a `Logger` subclass (`OS.add_logger` /
+  `OS.remove_logger`) around compilation and execution. Captured errors are
+  returned in `errors` and the last error text is appended to
+  `script_compile_failed` messages. Verified with a deliberate null-property
+  runtime error, which returned `result: null` plus
+  `Invalid access to property or key 'some_property' ...`.
+- `godot_backup_project(label?)` zips project files into the config backups
+  folder, skipping `.godot`, `.git`, `node_modules`, `__pycache__`, and symlinks.
+
+## Headless session isolation
+
+Each managed headless process gets a random session id (`uuid4().hex[:10]`).
+Its files are `headless-<id>.token` (0600), `headless-<id>.port`, and
+`headless-<id>.ready` under the config directory, and the id is passed to Godot
+as `GODOT_MCP_HEADLESS_ID` (through `flatpak run --env=` in Flatpak mode).
+`headless_main.gd` uses those names (the old fixed names remain supported when
+no id is set). Two MCP servers can therefore share one config directory without
+overwriting each other's headless files; `doctor` scans `headless*.ready`.
+The live bridge still uses a single `live.json` per config directory, so one
+live editor per config directory is expected.
+
 ## Environment variables
 
 | Variable | Default | Purpose |
@@ -208,9 +241,12 @@ tests, ruff, and the check-only gate on pushes and pull requests.
 - A live editor and a headless session can edit different projects at once;
   the live editor wins in `auto`. Pass `backend="headless"` for project work
   that must not touch the editor.
-- One managed headless session per MCP server process; fixed runtime file names
-  mean two MCP server processes sharing `~/.config/godot-mcp` can race for the
-  headless slot. Use separate `GODOT_MCP_CONFIG_DIR` values if you need to run
-  more than one concurrently (and note the Godot editor plugin only reads the
-  default/its own process environment).
-- No editor undo integration for live bridge edits.
+- Headless sessions are isolated per server process via session ids, so multiple
+  MCP servers can share a config dir. Live discovery still uses one `live.json`
+  per config dir; run one live editor per config dir. The Godot editor plugin
+  reads its config dir from its process environment (`GODOT_MCP_CONFIG_DIR`) or
+  the default `~/.config/godot-mcp`.
+- Live bridge node edits are not added to Godot's editor Undo/Redo stack; use
+  `godot_backup_project` (zip under `backups/projects/`) or git before large
+  changes. Rendering on a desktop uses a short-lived window; headless rendering
+  needs `gamescope` installed on the host for the virtual display.

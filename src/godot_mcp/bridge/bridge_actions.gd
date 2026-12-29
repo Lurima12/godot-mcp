@@ -7,6 +7,25 @@ var current_root: Node = null
 var current_scene_path: String = ""
 
 
+class _McpLogCapture extends Logger:
+	var entries: Array = []
+
+	func _log_error(function, file, line, code, rationale, _editor_notify, error_type, _script_backtraces):
+		var rationale_text = str(rationale)
+		var code_text = str(code)
+		entries.append({
+			"function": str(function),
+			"file": str(file),
+			"line": int(line),
+			"code": code_text,
+			"message": rationale_text if rationale_text != "" else code_text,
+			"type": int(error_type),
+		})
+
+	func _log_message(_message, _error):
+		pass
+
+
 func setup(run_mode: String) -> void:
 	mode = run_mode
 
@@ -694,13 +713,20 @@ func _script_execute(params: Dictionary) -> Dictionary:
 				source += "\n"
 			else:
 				source += "\t" + line + "\n"
+	var capture = _McpLogCapture.new()
+	OS.add_logger(capture)
 	var gd = GDScript.new()
 	gd.source_code = source
 	var err = gd.reload()
 	if err != OK or not gd.can_instantiate():
-		return _fail("script_compile_failed", "GDScript compilation failed (error %d). Check the Godot output log for parser details." % err)
+		OS.remove_logger(capture)
+		var detail = ""
+		if not capture.entries.is_empty():
+			detail = ": " + str(capture.entries[capture.entries.size() - 1].get("message", ""))
+		return _fail("script_compile_failed", "GDScript compilation failed (error %d)%s" % [err, detail])
 	var inst = gd.new()
 	if inst == null:
+		OS.remove_logger(capture)
 		return _fail("script_compile_failed", "GDScript instance could not be created")
 	var root = _get_root()
 	inst.current_root = root
@@ -708,4 +734,5 @@ func _script_execute(params: Dictionary) -> Dictionary:
 	inst.mode = mode
 	inst.bridge = self
 	var result = await inst.run()
-	return _ok({"result": _to_json(result), "mode": mode})
+	OS.remove_logger(capture)
+	return _ok({"result": _to_json(result), "mode": mode, "errors": _to_json(capture.entries)})

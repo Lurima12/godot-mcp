@@ -2,10 +2,10 @@
 
 ```
 STATE
-milestone:      v0.2.0 shipped (Gelombang 1 + CR-1)  updated: 2026-12-29  by: agent
-done:           native runtime; install-templates selective verified; real binary export ELF; native Godot 4.8 live+headless verified; 27 tests; clean uvx/pipx; release v0.2.0; CI green
-in flight:      none
-next:           Gelombang 2 (Godot Xvfb render, undo + backup, GDScript error capture) when approved
+milestone:      v0.3.0 Gelombang 2–3 + CR-2  updated: 2026-12-29  by: agent
+done:           gamescope virtual render verified; GDScript Logger errors captured; backup tool; per-session headless isolation; 29 tests pass; docs updated
+in flight:      final build, checkpoint-v0.3.0 push, release v0.3.0, CI
+next:           build dist, verify clean install + bundles, publish v0.3.0, check CI
 blocked by:     none
 ```
 
@@ -75,6 +75,10 @@ GitHub repository `Lurima12/godot-mcp`.
 | 2026-12-29 | Clean install 0.2.0 | `scripts/clean-install-check.sh` at `773382a` | clean uvx cache + pipx venv print `godot-mcp 0.2.0` |
 | 2026-12-29 | Release v0.2.0 | `gh release create v0.2.0 dist/*` | `godot-mcp.mcpb`, `godot_mcp-0.2.0-py3-none-any.whl`, sdist at https://github.com/Lurima12/godot-mcp/releases/tag/v0.2.0 |
 | 2026-12-29 | GitHub Actions CI 0.2.0 | run 52538651248 on code commit `290c26d` | success (ruff, checkpoint gate, 25 unit tests on Python 3.12) |
+| 2026-12-29 | Gamescope virtual render (CR-2) | `render_scene(display="virtual")` in headless integration test + manual probe with Flatpak Godot, no host DISPLAY/WAYLAND | `GODOT_MCP_RENDERED ... 160x90`, PNG valid, `display: virtual` |
+| 2026-12-29 | GDScript runtime error capture (CR-2) | integration test `script.execute` with null property access | `result: null`, `errors` entry `Invalid access to property or key 'some_property' ...`; compile error text included |
+| 2026-12-29 | Backup + session isolation (CR-2) | integration tests | backup zip contains project/scene, excludes `.godot`; two managers sharing config dir → two `headless-<id>.ready`, independent scenes, closing one keeps the other alive |
+| 2026-12-29 | Full suite 0.3.0 | `.venv/bin/python -m pytest tests/unit tests/integration -q` | 29 passed in 52.22 s; ruff clean |
 
 ## Assumptions
 
@@ -88,14 +92,16 @@ GitHub repository `Lurima12/godot-mcp`.
 
 None blocking. Future decisions `D1..D4` are tracked in `ARCHITECTURE.md`.
 
-## Known issues (0.2.0)
+## Known issues (0.3.0)
 
 - `--platform all` full-archive download (1.35 GB) was not run; selective Linux
   install and real Linux binary export are verified. Non-Linux platform exports
   and pre-release auto-download are unverified (use `--archive`).
-- Rendering still opens a short-lived window and needs a working display (Gelombang 2).
-- No live-editor undo integration; `godot_execute_script` cannot catch GDScript
-  runtime errors (they go to Godot's log and return `result: null`). (Gelombang 2)
+- Virtual rendering needs host `gamescope`; without a host display and without
+  gamescope, rendering returns `no_display_available` (desktop window default).
+- Live bridge node edits are still not added to Godot's editor Undo/Redo stack;
+  `godot_backup_project` (zip under `backups/projects/`) and git are the recovery
+  path. GDScript runtime errors are now captured in the tool result.
 
 ## Measurements
 

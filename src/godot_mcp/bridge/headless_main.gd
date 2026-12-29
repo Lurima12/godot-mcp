@@ -14,9 +14,11 @@ func _initialize() -> void:
 	_config_dir = OS.get_environment("GODOT_MCP_CONFIG_DIR")
 	if _config_dir.is_empty():
 		_config_dir = OS.get_environment("HOME").path_join(".config/godot-mcp")
-	var token_path = _config_dir.path_join("headless.token")
-	var port_path = _config_dir.path_join("headless.port")
-	_ready_path = _config_dir.path_join("headless.ready")
+	var session_id = OS.get_environment("GODOT_MCP_HEADLESS_ID").strip_edges()
+	var prefix = "headless" if session_id == "" else "headless-" + session_id
+	var token_path = _config_dir.path_join(prefix + ".token")
+	var port_path = _config_dir.path_join(prefix + ".port")
+	_ready_path = _config_dir.path_join(prefix + ".ready")
 	var token = FileAccess.get_file_as_string(token_path).strip_edges()
 	var port = int(FileAccess.get_file_as_string(port_path).strip_edges())
 	if token.is_empty() or port <= 0 or port > 65535:

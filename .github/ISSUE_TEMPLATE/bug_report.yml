@@ -36,7 +36,7 @@ body:
     attributes:
       label: godot-mcp version
       description: Output of `godot-mcp --version`.
-      placeholder: godot-mcp 0.2.0
+      placeholder: godot-mcp 0.3.0
     validations:
       required: true
   - type: input

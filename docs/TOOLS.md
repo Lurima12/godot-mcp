@@ -22,6 +22,7 @@ Flatpak Godot can only see paths under your home directory.
 
 | Tool | Arguments | Returns / notes |
 |---|---|---|
+| `godot_backup_project` | `label?` | Zips project files (excluding `.godot`, `.git`, `node_modules`, `__pycache__`, symlinks) to `<config>/backups/projects/<project>-<UTC timestamp>[-label].zip` with mode `0600`. Returns `path`, `file_size_bytes`, `source_size_bytes`, `file_count`, `excluded_dirs`, `backend`. |
 | `godot_get_state` | — | `backend`, `mode`, `godot_version`, `project_path`, `project_name`, `current_scene`, `current_scene_root`, `open_scenes`, `has_scene`, `managed_headless`, `live_available`, and `headless_start_seconds` when relevant. |
 | `godot_create_project` | `path`, `name?` | Writes a minimal `project.godot` and starts a headless session. Refuses an existing project (`project_exists`) and cannot run through a live editor attached to another project. |
 | `godot_open_project` | `path` | Opens an existing project. `auto`/`live`: attaches if the editor has this project open, otherwise errors (`live_bridge_unavailable`, `project_mismatch`). `headless`: (re)starts the managed session on that project. `auto` with no live editor starts headless. |
@@ -80,7 +81,7 @@ The current property's Variant type decides conversion:
 | Tool | Arguments | Returns / notes |
 |---|---|---|
 | `godot_run_project` | `scene?`, `timeout_seconds=15` (1–600), `display="headless" \| "windowed"` | Saves the current scene, then runs the project/main scene or the given scene. Returns `exit_code`, `timed_out`, `output`, `scene`, `saved_before_run`. On timeout the process group is killed (`exit_code` is usually `-15`). A project with no main scene and no `scene` argument surfaces Godot's error output. |
-| `godot_render_scene` | `output_path`, `scene?`, `width=1152`, `height=648` (64–4096), `frames=3` (1–30), `timeout_seconds=30` | Saves the current scene, then starts a short-lived windowed Godot process (`--resolution WxH`) with an internal capture script, waits `frames` frames, and writes the viewport to PNG. Without `scene`, uses the current scene, else the project's main scene. Verifies PNG signature and returns actual `width`/`height`, `output_path`, `scene`, and `output`. Errors: `no_scene`, `render_failed` (with Godot output in `details.output`). Needs a working display; `--headless` cannot render. |
+| `godot_render_scene` | `output_path`, `scene?`, `width=1152`, `height=648` (64–4096), `frames=3` (1–30), `timeout_seconds=30`, `display="auto"\|"window"\|"virtual"` | Saves the current scene, then runs a capture process with an internal capture script, waits `frames` frames, and writes the viewport to PNG. `display="window"` opens a short-lived Godot window (desktop). `display="virtual"` runs Godot under `gamescope --backend headless --xwayland-count 1` with no visible window (needs `gamescope` on the host; no desktop display required). `display="auto"` picks `window` when `$DISPLAY`/`$WAYLAND_DISPLAY` exists, otherwise `virtual` when gamescope is installed, else `no_display_available`. Without `scene`, uses the current scene, else the project's main scene. Verifies PNG signature and returns actual `width`/`height`, `output_path`, `scene`, `display`, `display_requested`, `output`. Errors: `no_scene`, `no_display_available`, `virtual_display_unavailable`, `render_failed` (with Godot output in `details.output`). |
 | `godot_list_export_presets` | — | Parses `export_presets.cfg` into `{index, name, platform, runnable, export_path, export_filter}` entries. No presets returns an empty list. |
 | `godot_export_project` | `preset_name?`, `output_path?`, `debug=false`, `pack_only=false`, `timeout_seconds=300` | Saves the current scene, selects the named preset (or the only preset, else `preset_name_required`), resolves `output_path` (argument or preset's `export_path`), deletes a stale output file, and runs Godot's exporter. Default (`pack_only=false`) runs `--export-release` (or `--export-debug` when `debug=true`) and needs matching export templates. `pack_only=true` runs `--export-pack` and writes a `.pck` resource pack with no template requirement: `output_path` defaults to the preset's `export_path` with a `.pck` suffix, or `build/game.pck` if the preset has none. `debug` and `pack_only` cannot both be true. Returns `preset`, `platform`, `debug`, `pack_only`, `output_path`, `size_bytes`, `output`, `saved_before_export`. Failures: `no_export_presets`, `preset_not_found`, `output_path_required`, `invalid_path`, `export_failed` with `details.output`. For binary exports, missing templates are reported from Godot's own log; the hint points to `pack_only=true` as a template-free alternative. |
 
@@ -104,10 +105,12 @@ nodes only execute inside the running editor if they are `@tool` scripts; add
 `@tool` before `extends` when a live helper method must be callable from
 `godot_execute_script` or from the scene inside the editor.
 
-GDScript runtime errors are printed to Godot's log and usually yield `result:
-null`; the tool cannot catch them. Syntax errors return `script_compile_failed`
-with Godot's error code. Infinite loops block the app's main thread and the
-host RPC times out (`bridge_timeout`) while the app remains busy; restart the
+A `Logger` capture is attached while the generated script compiles and runs.
+The result is `{result, mode, errors}`; runtime errors appear in `errors` as
+`{function, file, line, code, message, type}` and typically leave `result` as
+`null`. Syntax errors return `script_compile_failed` with Godot's error text
+when available. Infinite loops still block the app's main thread and the host
+RPC times out (`bridge_timeout`) while the app remains busy; restart the
 editor/close the project if that happens.
 
 ## Error codes
@@ -122,4 +125,4 @@ editor/close the project if that happens.
 | `no_scene`, `scene_not_found`, `scene_exists`, `scene_unsaved`, `scene_save_failed`, `scene_load_failed`, `scene_open_failed` | Scene operations. |
 | `node_not_found`, `parent_not_found`, `unknown_node_type`, `not_a_node`, `invalid_property`, `invalid_property_value`, `cannot_delete_root` | Node operations. |
 | `script_not_found`, `script_load_failed`, `script_compile_failed`, `file_not_found`, `file_too_large`, `invalid_encoding` | Script/file operations. |
-| `render_failed`, `no_export_presets`, `preset_not_found`, `preset_name_required`, `output_path_required`, `export_failed`, `import_failed`, `import_timed_out` | Run/render/export/import failures; `details.output` carries Godot's log excerpt. |
+| `render_failed`, `no_display_available`, `virtual_display_unavailable`, `no_export_presets`, `preset_not_found`, `preset_name_required`, `output_path_required`, `export_failed`, `import_failed`, `import_timed_out` | Run/render/export/import failures; `details.output` carries Godot's log excerpt. |

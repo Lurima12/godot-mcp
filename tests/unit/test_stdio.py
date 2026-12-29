@@ -23,9 +23,9 @@ def test_stdio_lists_tools_and_returns_structured_errors(tmp_path):
         async with Client(params) as client:
             tools = await client.list_tools()
             names = [tool.name for tool in tools.tools]
-            assert len(names) == 24
-            assert names[0] == "godot_get_state"
-            assert "godot_execute_script" in names and "godot_export_project" in names
+            assert len(names) == 25
+            assert names[0] == "godot_backup_project"
+            assert "godot_execute_script" in names and "godot_export_project" in names and "godot_get_state" in names
             state_tool = next(tool for tool in tools.tools if tool.name == "godot_get_state")
             assert state_tool.input_schema["properties"]["backend"]["enum"] == ["auto", "live", "headless"]
             assert "backend" not in state_tool.input_schema.get("required", [])
