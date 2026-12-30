@@ -24,6 +24,9 @@ GitHub repository `Lurima12/godot-mcp`.
 | M1 | Python package + MCP server (stdio, HTTP auth) + unit tests, no app bridge yet | done 2026-12-29 (`checkpoint-v0.1.0-rc.1`) |
 | M2 | Godot bridges + tools + real-app headless/live tests + installer/doctor | done 2026-12-29 (same checkpoint) |
 | M3 | `.mcpb`, README/docs, issue templates, CI, clean-install + release verification | done 2026-12-29 (`checkpoint-v0.1.0`; [release v0.1.0](https://github.com/Lurima12/godot-mcp/releases/tag/v0.1.0)) |
+| M4 | v0.2.0: Flatpak + native runtime, `install-templates`, verified binary export | done 2026-12-29 (`checkpoint-v0.2.0`; [release v0.2.0](https://github.com/Lurima12/godot-mcp/releases/tag/v0.2.0)) |
+| M5 | v0.3.0: gamescope virtual render, GDScript Logger capture, backup zip, headless session isolation | done 2026-12-29 (`checkpoint-v0.3.0`; [release v0.3.0](https://github.com/Lurima12/godot-mcp/releases/tag/v0.3.0)) |
+| M6 | v0.4.0: G-1 live editor Undo/Redo, G-2 full templates + Windows export, G-3 Xvfb fallback, G-4 multi live editor selection | done 2026-12-30 (`checkpoint-v0.4.0`; [release v0.4.0](https://github.com/Lurima12/godot-mcp/releases/tag/v0.4.0)) |
 
 ## Key decisions
 
