@@ -40,6 +40,13 @@ SemVer and documentation/checkpoint entries use ISO dates.
   selection, stale files; existing single live integration test still passes.
 - Tests: 27 unit + 3 integration (30 total), all passing on 2026-12-30.
 
+### Release (2026-12-30)
+- GitHub release `v0.4.0` with `godot-mcp.mcpb`, wheel, sdist:
+  https://github.com/Lurima12/godot-mcp/releases/tag/v0.4.0
+- Clean uvx/pipx installs print `godot-mcp 0.4.0`; unpacked `.mcpb` entry prints
+  0.4.0; CI run 52664202209 (Python 3.12, 27 unit tests + ruff + gate) passed on
+  code commit `83c85c1`.
+
 ### Known limitations (0.4.0)
 - Non-Linux export verified for Windows x86_64 only; macOS/Web/Android/iOS
   presets use the same documented mechanism but were not exported.

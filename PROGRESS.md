@@ -2,10 +2,10 @@
 
 ```
 STATE
-milestone:      v0.4.0 shipped (2026-12-30 backlog G-1–G-4)  updated: 2026-12-30  by: agent
-done:           live editor undo/redo; full 1.35 GB template archive SHA-512 verified; Windows x64 export verified; Xvfb virtual render verified; multiple live editor discovery/selection; 30 tests pass
-in flight:      final build, checkpoint-v0.4.0 push, release v0.4.0, CI
-next:           publish v0.4.0, record CI/release in final docs checkpoint
+milestone:      v0.4.0 shipped (2026-12-30 backlog G-1–G-4 complete)  updated: 2026-12-30  by: agent
+done:           live editor undo/redo; full 1.35 GB templates SHA-512 + 36 files; Windows PE export; Xvfb render; multi-live discovery/selection; 30 tests; clean uvx/pipx; release v0.4.0; CI green
+in flight:      none
+next:           none — remaining limits documented (non-Linux beyond Windows, live two-editor GUI test, undo grouping, gamescope/Xvfb host dependency)
 blocked by:     none
 ```
 
@@ -87,6 +87,9 @@ GitHub repository `Lurima12/godot-mcp`.
 | 2026-12-30 | G-3 Xvfb render | `render_scene(display="virtual")` with extracted Xvfb 21.1.22, no gamescope on PATH, no DISPLAY/WAYLAND | Flatpak Godot rendered 160×90 PNG via llvmpipe; result `display: "xvfb"`; Xvfb socket cleaned |
 | 2026-12-30 | G-4 multi live editors | unit `test_multiple_live_editors_discovery_and_selection` + existing live test | two live servers discovered, ambiguity → `multiple_live_editors`, selector picks matching project, legacy ignored, stale files handled |
 | 2026-12-30 | Full suite 0.4.0 | `.venv/bin/python -m pytest tests/unit tests/integration -q` | 30 passed in 53.10 s; ruff clean |
+| 2026-12-30 | Clean install 0.4.0 | `scripts/clean-install-check.sh` at `83c85c1` | clean uvx + pipx print `godot-mcp 0.4.0`; unpacked `.mcpb` entry prints 0.4.0 |
+| 2026-12-30 | Release v0.4.0 | `gh release create v0.4.0 dist/*` | `.mcpb`, wheel 0.4.0, sdist at https://github.com/Lurima12/godot-mcp/releases/tag/v0.4.0 |
+| 2026-12-30 | GitHub Actions CI 0.4.0 | run 52664202209 on code commit `83c85c1` | success (ruff, checkpoint gate, 27 unit tests on Python 3.12) |
 
 ## Assumptions
 
