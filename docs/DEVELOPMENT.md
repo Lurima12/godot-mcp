@@ -251,80 +251,92 @@ tests, ruff, and the check-only gate on pushes and pull requests.
   changes. Rendering on a desktop uses a short-lived window; headless rendering
   needs `gamescope` installed on the host for the virtual display.
 
-## Remaining limitations and backlog (2026-12-30)
+## Backlog completed on 2026-12-30 (v0.4.0)
 
-Work on these continues on 2026-12-30 with the owner. Nothing here is started
-yet; v0.3.0 is the current shipped behavior. The task IDs match `PROGRESS.md`.
+The 2026-12-30 backlog (CR-3) is complete. The tasks are kept here as design
+notes; current shipped behavior is v0.4.0. Task IDs match `PROGRESS.md`.
 
-### G-1 — Live editor Undo/Redo integration
+### G-1 — Live editor Undo/Redo integration (done)
 
-- **Today:** live `node.add` / `node.set` / `node.delete` mutate the scene
-  directly and are not in Godot's editor Undo/Redo history. `godot_backup_project`
-  and git are the recovery path; `docs/TOOLS.md` and README say so.
-- **Proposed approach:** in live mode build `EditorUndoRedoManager` actions via
-  `EditorInterface.get_editor_undo_redo()` and register do/undo methods for
-  adding/removing nodes and setting old/new property dictionaries. Keep property
-  validation before creating the action so failed calls stay atomic. Decide
-  whether renames are undoable as part of `node.set` and how scene unsaved marks
-  behave after undo. Scripts, scene open/save, and headless mode are out of scope.
-- **Test plan:** live editor test — add a node, edit a property, delete it, call
-  editor undo/redo between steps, assert node/property state and that the bridge
-  stays alive; verify existing live tests and duplicate-name checks.
-- **Risk:** UndoRedo actions hold object references; actions must not leak freed
-  nodes, and undo after plugin reload is not guaranteed.
+- **Behavior:** live `node.add` / `node.set` / `node.delete` create
+  `EditorUndoRedoManager` actions via `EditorInterface.get_editor_undo_redo()`
+  with custom context `root`, labelled `MCP: Add ...` / `MCP: Set Node
+  Properties` / `MCP: Delete ...`. Do/undo methods (`_undo_add_node`,
+  `_undo_remove_node`, `_undo_apply_changes`) live on `bridge_actions.gd`;
+  `file.snapshot`-style Node references for added/deleted nodes are held in
+  `_undo_keep` so redo works. Property validation/coercion runs in
+  `_prepare_properties` before creating the action, so invalid calls stay atomic.
+  Non-live code paths still mutate directly.
+- **Verification:** live integration test helper reads the scene history with
+  `get_object_history_id(current_root)` and runs `undo()`/`redo()`:
+  add `UndoNode` → undo removes → redo restores; delete → undo restores → redo
+  removes; `FromMCP` set → undo restores `[1,2,3]`/visible → redo restores
+  `[4,5,6]`/hidden. The bridge stays live afterwards.
+- **Limits:** one undo step per tool call; no multi-call grouping; scene
+  open/create/save and GDScript execution are not undo steps. `_undo_keep`
+  retains nodes involved in add/delete until the plugin unloads.
 
-### G-2 — Full export-template archive and non-Linux exports
+### G-2 — Full export-template archive and non-Linux exports (done)
 
-- **Today:** `install-templates --platform linux` is verified end-to-end
-  (selective ZIP-range download of 3 members, CRC checks, real 64-bit Linux ELF
-  export). `--platform all` (full ~1.35 GB TPZ with official SHA-512/SHA-256
-  verification) and non-Linux binary exports have unit coverage only; the
-  full-archive download was deliberately not run on the build machine.
-- **Proposed approach:** in a session with time/disk, run
-  `godot-mcp install-templates --platform all --force`, confirm checksum and
-  extraction against the official 4.8-stable TPZ, and record results. Then
-  export Windows x86_64 (selective `windows` templates ~70 MB compressed) and
-  Web or macOS as a second platform; verify artifacts/sizes. Exercise the
-  pre-release path with `--archive` against a matching/non-matching `version.txt`
-  to confirm `template_version_mismatch`.
-- **Watch-outs:** GitHub unauthenticated API rate limits (use `GITHUB_TOKEN`/`gh`
-  for metadata if needed); disk space ~1.6 GB during `all`; do not commit TPZ
-  files.
+- `godot-mcp install-templates --platform all --force` was run for real on
+  2026-12-30: the 1.35 GB `Godot_v4.8-stable_export_templates.tpz` downloaded
+  to `~/.cache/godot-mcp/templates/`, its SHA-512 matched the official
+  `SHA512-SUMS.txt` (`1a9f1180…e307`), and all 36 template files (2.0 GB) were
+  installed to the Flatpak user templates folder; metadata records
+  `mode: full_archive` and `integrity: sha512/sha256 whole archive`.
+- Integration test now adds a Windows Desktop preset when
+  `windows_release_x86_64.exe` is present and exports `build/game.exe` from
+  Linux, asserting PE magic `MZ` and size > 1 MB alongside the Linux ELF.
+- **Remaining:** macOS/Web/Android/iOS presets were not exported; pre-release
+  auto-download is still unsupported (use `--archive` with matching
+  `version.txt`).
 
-### G-3 — Virtual rendering without host gamescope
+### G-3 — Virtual rendering without host gamescope (done)
 
-- **Today:** `display="virtual"` runs Godot under
-  `gamescope --backend headless --xwayland-count 1`; Flatpak Godot reaches the
-  Xwayland server through the X11 socket. Verified 160×90 PNG with no host
-  `DISPLAY`/`WAYLAND_DISPLAY`. If gamescope is absent, `auto` returns
-  `no_display_available` and explicit virtual returns `virtual_display_unavailable`.
-- **Proposed approach:** probe for alternative virtual X servers (for example
-  `Xvfb`/`xvfb-run`, or a gamescope binary inside a Flatpak SDK if available) and
-  wrap the capture command similarly, passing `DISPLAY` through Flatpak's X11
-  socket. Verify on a machine/session without gamescope before claiming support.
-  Keep `gamescope` as the documented preferred backend and preserve honest error
-  codes if no virtual backend is available.
-- **Out of scope:** changing Godot's `--headless` dummy renderer; bundling a
-  compositor inside the wheel.
+- `_resolve_render_display()` order: `window` on desktop → gamescope (`virtual`)
+  → Xvfb (`xvfb`) → explicit `no_display_available` /
+  `virtual_display_unavailable`. `display="virtual"` prefers gamescope, then
+  Xvfb.
+- Xvfb path: picks a free display `:90–:199`, starts
+  `Xvfb :N -screen 0 WxHx24 -nolisten tcp -noreset` in its own process group,
+  waits for `/tmp/.X11-unix/XN`, sets host `DISPLAY=:N` (so `flatpak run` exposes
+  that X socket) and injects `--env=DISPLAY=:N` for Flatpak Godot, then kills
+  Xvfb in `finally`. Verified with an extracted Ubuntu `Xvfb 21.1.22` binary,
+  gamescope absent from `PATH`, and no host `DISPLAY`/`WAYLAND_DISPLAY`: Flatpak
+  Godot 4.8 rendered a 160×90 PNG via llvmpipe, result `display: "xvfb"`, and
+  the private X socket was removed. Unit tests cover the selection order/errors.
+- **Remaining:** the host must provide gamescope or Xvfb; neither is bundled.
+  On full desktops a short-lived window remains the default (`window`).
 
-### G-4 — Multiple live Godot editors on one config directory
+### G-4 — Multiple live Godot editors on one config directory (done)
 
-- **Today:** headless sessions are isolated (`headless-<id>.{token,port,ready}`),
-  but the live editor plugin writes a single `~/.config/godot-mcp/live.json`.
-  Two Godot editor instances sharing one config dir would overwrite/race that
-  file.
-- **Proposed approach:** either write discovery files keyed by pid/port and have
-  `probe_live` select by project path or explicit selector, or detect multiple
-  entries and return a clear ambiguity error with the candidate projects; keep
-  the token in `live.token` (0600) and never put it in discovery JSON. Update
-  `doctor` and README/DEVELOPMENT concurrency notes.
-- **Test plan:** launch two live editors with separate projects under different
-  `GODOT_MCP_CONFIG_DIR` values first (baseline), then sharing one config dir;
-  assert both are discoverable or clearly selectable, and `auto` never silently
-  edits the wrong project.
+- `plugin.gd` writes `live-<pid>.json` plus the legacy `live.json`; exit removes
+  both if their pid matches. `read_live_infos()` reads per-pid files first and
+  ignores legacy `live.json` while any per-pid file exists.
+  `probe_live_instances()` pings each; `select_live()`:
+  - no probes → `None` (auto falls back to headless);
+  - `GODOT_MCP_LIVE_PROJECT` (or `--live-project`) set → probe with matching
+    resolved project path, else `None`;
+  - one probe → it;
+  - multiple probes → `multiple_live_editors` with `details.projects/ports` and
+    a hint listing the open projects.
+  `open_project` picks the editor whose project matches the requested path and
+  raises `project_mismatch` if only other projects are open. `doctor` lists all
+  instances.
+- **Verification:** unit test with two fake live servers covers discovery,
+  ambiguity, selection, missing selection, stale files, and legacy suppression;
+  the existing single-editor live integration test still passes.
+- **Remaining:** a two-editor live GUI integration test was not run; legacy
+  `live.json` is kept for older servers and overwritten by the latest editor
+  (new servers ignore it when per-pid files exist).
 
-### Not planned as part of this backlog
+## Remaining limitations after v0.4.0
 
-- Bundling Godot binaries or export templates in the package/repo.
-- Supporting Godot 3.x.
-- Replacing the stdio/HTTP transports or the MCP SDK version line.
+- Non-Linux export verified for Windows x86_64 only (macOS/Web/Android/iOS
+  untested).
+- Live multi-editor selection is unit-tested, not live-GUI-tested with two
+  editors. Multi-call undo grouping and undo of script/scene-save operations are
+  not implemented; `godot_backup_project`/git remain the recovery path.
+- Template auto-download supports stable releases only; pre-releases need
+  `--archive`.
+- Windowless rendering requires host gamescope or Xvfb.

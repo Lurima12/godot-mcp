@@ -9,6 +9,7 @@ import shutil
 import signal
 import struct
 import subprocess
+import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -351,30 +352,95 @@ def _png_dimensions(path: Path) -> tuple[int, int] | None:
     return int(width), int(height)
 
 
+def _stop_process_group(proc: subprocess.Popen) -> None:
+    if proc.poll() is not None:
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError, OSError):
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError):
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def _free_x_display() -> int:
+    for number in range(90, 200):
+        if not Path(f"/tmp/.X{number}-lock").exists() and not Path(f"/tmp/.X11-unix/X{number}").exists():
+            return number
+    raise GodotMcpError("virtual_display_unavailable", "No free X display number between :90 and :199 for Xvfb.")
+
+
+def _start_xvfb(width: int, height: int) -> tuple[subprocess.Popen, int]:
+    xvfb = shutil.which("Xvfb")
+    if not xvfb:
+        raise GodotMcpError("virtual_display_unavailable", "Xvfb was not found on PATH.")
+    number = _free_x_display()
+    try:
+        proc = subprocess.Popen(
+            [xvfb, f":{number}", "-screen", "0", f"{width}x{height}x24", "-nolisten", "tcp", "-noreset"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        raise GodotMcpError("virtual_display_unavailable", f"Could not start Xvfb: {exc}") from exc
+    socket_path = Path(f"/tmp/.X11-unix/X{number}")
+    deadline = time.monotonic() + 6.0
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise GodotMcpError("virtual_display_unavailable", f"Xvfb exited during startup (exit code {proc.returncode}).")
+        if socket_path.exists():
+            return proc, number
+        time.sleep(0.05)
+    _stop_process_group(proc)
+    raise GodotMcpError("virtual_display_unavailable", "Xvfb did not create its X socket within 6 seconds.")
+
+
 def _resolve_render_display(display: str) -> str:
-    """Pick windowed (visible brief window) or virtual (gamescope headless + Xwayland)."""
+    """Pick windowed, gamescope-headless ('virtual'), or Xvfb ('xvfb') rendering."""
     value = (display or "auto").strip().lower()
     if value not in ("auto", "window", "virtual"):
         raise GodotMcpError("invalid_params", "display must be 'auto', 'window', or 'virtual'")
     if value == "window":
         return "window"
     gamescope = shutil.which("gamescope")
+    xvfb = shutil.which("Xvfb")
     if value == "virtual":
-        if not gamescope:
-            raise GodotMcpError(
-                "virtual_display_unavailable",
-                "display='virtual' needs gamescope on the host, but it was not found on PATH.",
-                hint="Install gamescope (for example `sudo apt install gamescope`) or use display='window' on a desktop session.",
-            )
-        return "virtual"
+        if gamescope:
+            return "virtual"
+        if xvfb:
+            return "xvfb"
+        raise GodotMcpError(
+            "virtual_display_unavailable",
+            "display='virtual' needs gamescope or Xvfb on the host, but neither was found on PATH.",
+            hint="Install gamescope or Xvfb (for example `sudo apt install gamescope xvfb`) or use display='window' on a desktop session.",
+        )
     if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
         return "window"
     if gamescope:
         return "virtual"
+    if xvfb:
+        return "xvfb"
     raise GodotMcpError(
         "no_display_available",
-        "Rendering needs a display, and gamescope is not installed for virtual headless rendering.",
-        hint="Run on a desktop session, install gamescope so display='auto' can use its headless backend, or use pack_only exports.",
+        "Rendering needs a display, and neither gamescope nor Xvfb is installed for virtual headless rendering.",
+        hint="Run on a desktop session, install gamescope or Xvfb for headless rendering, or use pack_only exports.",
     )
 
 
@@ -437,26 +503,40 @@ def render_scene(
         str(frames),
     ]
     cmd, env = manager.config.build_command(args, extra_env=manager.config.bridge_extra_env())
-    if display_used == "virtual":
-        gamescope = shutil.which("gamescope") or "gamescope"
-        env = dict(env)
-        # Run gamescope headless with its own Xwayland; do not let it pick up a host display.
-        env.pop("DISPLAY", None)
-        env.pop("WAYLAND_DISPLAY", None)
-        cmd = [
-            gamescope,
-            "--backend",
-            "headless",
-            "--xwayland-count",
-            "1",
-            "-W",
-            str(width),
-            "-H",
-            str(height),
-            "--",
-            *cmd,
-        ]
-    proc = run_process(cmd, env, timeout, cwd=root)
+    xvfb_proc: subprocess.Popen | None = None
+    try:
+        if display_used == "virtual":
+            gamescope = shutil.which("gamescope") or "gamescope"
+            env = dict(env)
+            # Run gamescope headless with its own Xwayland; do not let it pick up a host display.
+            env.pop("DISPLAY", None)
+            env.pop("WAYLAND_DISPLAY", None)
+            cmd = [
+                gamescope,
+                "--backend",
+                "headless",
+                "--xwayland-count",
+                "1",
+                "-W",
+                str(width),
+                "-H",
+                str(height),
+                "--",
+                *cmd,
+            ]
+        elif display_used == "xvfb":
+            xvfb_proc, xvfb_number = _start_xvfb(width, height)
+            env = dict(env)
+            env.pop("WAYLAND_DISPLAY", None)
+            env["DISPLAY"] = f":{xvfb_number}"
+            # Flatpak only exposes the host X socket that matches DISPLAY when flatpak run starts;
+            # put the private Xvfb display both in the host env and inside the sandbox.
+            if manager.config.uses_flatpak() and not manager.config.cmd_override:
+                cmd = ["flatpak", "run", f"--env=DISPLAY=:{xvfb_number}", *cmd[2:]]
+        proc = run_process(cmd, env, timeout, cwd=root)
+    finally:
+        if xvfb_proc is not None:
+            _stop_process_group(xvfb_proc)
     dimensions = _png_dimensions(output) if output.exists() else None
     if proc.timed_out or proc.exit_code != 0 or dimensions is None:
         try:
@@ -464,7 +544,12 @@ def render_scene(
         except OSError:
             pass
         reason = "timed out" if proc.timed_out else f"failed with exit code {proc.exit_code}"
-        mode_hint = "virtual display (gamescope headless)" if display_used == "virtual" else "a windowed display"
+        if display_used == "virtual":
+            mode_hint = "virtual display (gamescope headless)"
+        elif display_used == "xvfb":
+            mode_hint = "virtual display (Xvfb)"
+        else:
+            mode_hint = "a windowed display"
         raise GodotMcpError(
             "render_failed",
             f"Godot render {reason} using {mode_hint}.",

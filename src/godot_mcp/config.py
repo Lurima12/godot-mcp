@@ -70,6 +70,7 @@ class Config:
     backend: str = "auto"
     runtime: str = "auto"
     project: str | None = None
+    live_project: str | None = None
     flatpak_app: str = DEFAULT_FLATPAK_APP
     cmd_override: str | None = None
     timeout: float = DEFAULT_TIMEOUT
@@ -97,6 +98,7 @@ class Config:
             backend=backend,
             runtime=runtime,
             project=os.environ.get("GODOT_MCP_PROJECT", "").strip() or None,
+            live_project=os.environ.get("GODOT_MCP_LIVE_PROJECT", "").strip() or None,
             flatpak_app=os.environ.get("GODOT_MCP_FLATPAK_APP", DEFAULT_FLATPAK_APP).strip() or DEFAULT_FLATPAK_APP,
             cmd_override=os.environ.get("GODOT_MCP_GODOT_CMD", "").strip() or None,
             timeout=_env_float("GODOT_MCP_TIMEOUT", DEFAULT_TIMEOUT),

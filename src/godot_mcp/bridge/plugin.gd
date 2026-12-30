@@ -10,6 +10,7 @@ var _bridge = null
 var _actions = null
 var _config_dir := ""
 var _info_path := ""
+var _legacy_info_path := ""
 var _started := false
 
 
@@ -18,7 +19,8 @@ func _enter_tree() -> void:
 	if _config_dir.is_empty():
 		_config_dir = OS.get_environment("HOME").path_join(".config/godot-mcp")
 	var token_path = _config_dir.path_join("live.token")
-	_info_path = _config_dir.path_join("live.json")
+	_legacy_info_path = _config_dir.path_join("live.json")
+	_info_path = _config_dir.path_join("live-%d.json" % OS.get_process_id())
 	if not FileAccess.file_exists(token_path):
 		push_warning("Godot MCP Bridge: %s is missing. Run `godot-mcp install-bridge --project <project>` and reload the project." % token_path)
 		set_process(false)
@@ -56,6 +58,8 @@ func _enter_tree() -> void:
 		_started = false
 		set_process(false)
 		return
+	# Legacy single-file discovery for older servers; new servers read live-<pid>.json files.
+	ServerScript.write_json_atomic(_legacy_info_path, info)
 	set_process(true)
 	print("godot-mcp live bridge listening on 127.0.0.1:%d" % int(res.get("port", 0)))
 
@@ -70,9 +74,15 @@ func _exit_tree() -> void:
 	if _bridge != null:
 		_bridge.stop()
 		_bridge = null
-	if _started and _info_path != "" and FileAccess.file_exists(_info_path):
-		var text = FileAccess.get_file_as_string(_info_path)
-		var data = JSON.parse_string(text)
-		if typeof(data) != TYPE_DICTIONARY or int(data.get("pid", -1)) == OS.get_process_id():
-			DirAccess.remove_absolute(_info_path)
+	if _started:
+		_remove_own_discovery(_info_path)
+		_remove_own_discovery(_legacy_info_path)
 	_started = false
+
+
+func _remove_own_discovery(path: String) -> void:
+	if path == "" or not FileAccess.file_exists(path):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY or int(data.get("pid", -1)) == OS.get_process_id():
+		DirAccess.remove_absolute(path)

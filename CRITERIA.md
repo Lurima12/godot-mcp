@@ -8,7 +8,7 @@ measured.
 
 | Check | Limit / criterion |
 |---|---|
-| C1 Install | `uvx --from git+... godot-mcp --version` and `pipx install git+...` succeed from a clean cache/venv and print `godot-mcp 0.3.0`. |
+| C1 Install | `uvx --from git+... godot-mcp --version` and `pipx install git+...` succeed from a clean cache/venv and print `godot-mcp 0.4.0`. |
 | C2 MCP stdio | Official MCP client lists ≥ 20 `godot_*` tools and calls `godot_get_state` over stdio. |
 | C3 MCP HTTP | Streamable HTTP at `/mcp` works with bearer token; missing/wrong token returns HTTP 401 without reaching tools; default bind is `127.0.0.1`. |
 | C4 Security files | `live.token`, `headless.token`, `http.token` are created with mode `0600`; discovery JSON contains no token; logs tested contain no token. |
@@ -22,6 +22,7 @@ measured.
 | C12 Repo hygiene | Private GitHub repo `Lurima12/godot-mcp`, MIT license, `.gitignore`, CI workflow for unit tests and secret scan. |
 | C13 Native runtime (CR-1) | Unit tests cover runtime selection (auto Flatpak-first, native fallback, forced flatpak/native, custom command, missing binary errors); real native Godot 4.8 live editor + headless fallback + render verified; Flatpak path restrictions apply only to Flatpak. |
 | C14 Templates (CR-1) | `install-templates --platform linux` downloads only the three needed official 4.8 members, verifies ZIP sizes/CRC32 and `version.txt`, installs into the runtime user data dir, skips on re-run; real `--export-release` Linux binary (ELF, > 1 MB) succeeds in the integration suite; unit tests cover version/release parsing, local archive extraction, missing members, non-range server rejection, template root selection. `--platform all` and checksum helpers are implemented and unit-tested; the 1.35 GB full download is not run in CI. |
+| C16 2026-12-30 backlog (CR-3) | Live GUI test undoes/redoes node add, delete, and set through the scene history and keeps the bridge alive; real `--platform all` download verifies SHA-512 of the 1.35 GB TPZ and extracts 36 files, and a Windows Desktop export produces a real PE (`MZ`) >1 MB; Xvfb virtual render produces a 160×90 PNG with gamescope absent from PATH and no host DISPLAY/WAYLAND; unit tests cover multiple live servers, `multiple_live_editors`, project selection, legacy suppression and stale files; 30 tests pass. |
 | C15 Gelombang 2–3 (CR-2) | `display="virtual"` produces a real PNG (160×90 verified) through gamescope headless + Xwayland with Flatpak Godot and no host DISPLAY/WAYLAND variables; `script.execute` runtime error returns `result: null` and a non-empty `errors` array with the error text; `godot_backup_project` writes a zip containing project files and excluding `.godot`; two BackendManagers sharing one config dir run independent headless sessions with distinct `headless-<id>.ready` files and closing one leaves the other alive. Unit tests cover display selection errors. |
 
 ## Rules that follow from the limits

@@ -65,6 +65,39 @@ ssh_remote_deploy/enabled=false
 """
 
 
+EXPORT_PRESET_WINDOWS = """\
+[preset.1]
+
+name="Windows Desktop"
+platform="Windows Desktop"
+runnable=true
+advanced_options=false
+dedicated_server=false
+custom_features=""
+export_filter="all_resources"
+include_filter=""
+exclude_filter=""
+export_path="build/game.exe"
+patches=PackedStringArray()
+encryption_include_filters=""
+encryption_exclude_filters=""
+seed=0
+encrypt_pck=false
+encrypt_directory=false
+script_export_mode=2
+
+[preset.1.options]
+
+custom_template/debug=""
+custom_template/release=""
+debug/export_console_wrapper=1
+binary_format/embed_pck=true
+texture_format/s3tc_bptc=true
+texture_format/etc2_astc=false
+binary_format/architecture="x86_64"
+"""
+
+
 @pytest.fixture
 def home_tmp():
     base = Path.home() / ".cache" / "godot-mcp-tests"
@@ -296,6 +329,23 @@ def test_headless_full_workflow(manager, home_tmp):
         binary = Path(exported["output_path"])
         assert binary.exists() and binary.stat().st_size > 1_000_000
         assert exported["pack_only"] is False and exported["preset"] == "Linux"
+        windows_template = manager.config.templates_root() / folder / "windows_release_x86_64.exe"
+        if windows_template.exists():
+            # G-2: non-Linux export (Windows PE .exe) from the installed full template set.
+            (project / "export_presets.cfg").write_text(EXPORT_PRESET + "\n" + EXPORT_PRESET_WINDOWS, encoding="utf-8")
+            presets = operations.list_export_presets(manager, "headless")
+            assert [preset["name"] for preset in presets["presets"]] == ["Linux", "Windows Desktop"]
+            exported_windows = operations.export_project(
+                manager,
+                preset_name="Windows Desktop",
+                output_path="build/game.exe",
+                debug=False,
+                timeout_seconds=180,
+                backend="headless",
+            )
+            windows_binary = Path(exported_windows["output_path"])
+            assert windows_binary.exists() and windows_binary.stat().st_size > 1_000_000
+            assert windows_binary.read_bytes()[:2] == b"MZ"  # Windows PE executable
     else:
         # Without templates, Godot's own message must mention templates clearly.
         with pytest.raises(GodotMcpError) as excinfo:
@@ -376,11 +426,51 @@ def test_live_gui_and_auto_fallback(home_tmp):
 
         created = resolved.request("scene.create", {"path": "scenes/live.tscn", "root_type": "Node3D", "root_name": "LiveRoot"})
         assert created["path"] == "res://scenes/live.tscn"
+
+        def editor_history(operation: str) -> dict:
+            script = (
+                "var ur = EditorInterface.get_editor_undo_redo()\n"
+                "var hid = ur.get_object_history_id(current_root)\n"
+                "var hist = ur.get_history_undo_redo(hid)\n"
+                f"hist.{operation}()\n"
+                "var names = []\n"
+                "for c in current_root.get_children():\n"
+                "\tnames.append(str(c.name))\n"
+                'return {"names": names, "hid": hid}\n'
+            )
+            result = resolved.request("script.execute", {"code": script})
+            assert not result["errors"], result["errors"]
+            return result["result"]
+
+        # G-1: live node add is an editor undo/redo step.
+        resolved.request(
+            "node.add",
+            {"parent_path": ".", "node_type": "Node3D", "name": "UndoNode", "properties": {"position": [7, 8, 9]}},
+        )
+        add_undo = editor_history("undo")
+        assert "UndoNode" not in add_undo["names"]
+        add_redo = editor_history("redo")
+        assert "UndoNode" in add_redo["names"]
+        # Delete via the bridge, undo restores it, redo removes it again.
+        resolved.request("node.delete", {"node_path": "UndoNode"})
+        assert "UndoNode" not in [child["name"] for child in resolved.request("scene.tree", {"max_depth": 1})["tree"]["children"]]
+        assert "UndoNode" in editor_history("undo")["names"]
+        assert "UndoNode" not in editor_history("redo")["names"]
+
         resolved.request(
             "node.add",
             {"parent_path": ".", "node_type": "Node3D", "name": "FromMCP", "properties": {"position": [1, 2, 3]}},
         )
         resolved.request("node.set", {"node_path": "FromMCP", "properties": {"position": [4, 5, 6], "visible": False}})
+        # G-1: node.set is one undo step; undo restores the old transform and visibility, redo reapplies.
+        set_undo = editor_history("undo")
+        assert "FromMCP" in set_undo["names"]
+        reverted = resolved.request("node.get", {"node_path": "FromMCP"})["properties"]
+        assert reverted["position"] == [1.0, 2.0, 3.0] and reverted["visible"] is True
+        set_redo = editor_history("redo")
+        assert "FromMCP" in set_redo["names"]
+        reapplied = resolved.request("node.get", {"node_path": "FromMCP"})["properties"]
+        assert reapplied["position"] == [4.0, 5.0, 6.0] and reapplied["visible"] is False
         # @tool is required for a script method to be callable inside the running editor.
         helper = '@tool\nextends Node3D\n\nfunc ping() -> String:\n\treturn "pong"\n'
         operations.write_script(mgr, "scripts/helper.gd", helper, "live")

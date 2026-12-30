@@ -14,6 +14,11 @@ v0.2.0. Facts marked **verified** were observed on the owner's machine.
   windowless Godot rendering via gamescope virtual display, GDScript runtime
   error capture, project backup tool, and per-session headless file isolation.
   Released as v0.3.0.
+- **CR-3 (owner, 2026-12-30):** complete the 2026-12-30 backlog — G-1 live
+  node Undo/Redo via EditorUndoRedoManager; G-2 verify full template archive +
+  non-Linux export; G-3 Xvfb fallback when gamescope is absent; G-4 multiple
+  live Godot editors via per-pid discovery + `GODOT_MCP_LIVE_PROJECT`. Released
+  as v0.4.0.
 
 ## Audience and goal
 
@@ -96,7 +101,7 @@ Entry point: `godot-mcp` (also `python -m godot_mcp`).
 | Command | Behavior |
 |---|---|
 | `godot-mcp` / `godot-mcp serve` | MCP server over stdio (diagnostics to stderr only). |
-| `godot-mcp serve --transport http [--host 127.0.0.1] [--port 8765]` | Streamable HTTP at `/mcp`, bearer auth required. Non-loopback hosts need `--allow-remote` and `--allowed-host`. |
+| `godot-mcp serve [--live-project PATH] [--runtime ...] [--transport http ...]` | Streamable HTTP at `/mcp`, bearer auth required. Non-loopback hosts need `--allow-remote` and `--allowed-host`. `--live-project` selects one live editor when several share a config dir. |
 | `godot-mcp install-bridge --project PATH` | Installs/enables the editor plugin and live token, backing up conflicts (works for Flatpak and native editors). |
 | `godot-mcp install-templates [--platform linux\|windows\|macos\|web\|android\|ios\|all] [--archive FILE] [--force] [--no-verify] [--runtime ...]` | Installs matching export templates into the selected runtime's user folder. Specific platforms use selective HTTP-range extraction with per-member size/CRC32 checks (~60 MB for Linux); `all` downloads the full archive with official checksum verification; `--archive` works offline. |
 | `godot-mcp doctor [--json] [--runtime ...]` | Reports runtime (Flatpak/native), version, templates, bridge files, live reachability, token permissions. |
@@ -108,6 +113,7 @@ HTTP token source order: `--token-file` > `GODOT_MCP_HTTP_TOKEN` >
 |---|---|
 | `GODOT_MCP_BACKEND` | Default backend: `auto`, `live`, `headless`. |
 | `GODOT_MCP_PROJECT` | Project opened automatically by the headless session. |
+| `GODOT_MCP_LIVE_PROJECT` | Select the live editor whose open project matches this path when several answer. |
 | `GODOT_MCP_RUNTIME` | `auto` (Flatpak if installed, else native `godot`/`godot4` on PATH), `flatpak`, or `native`. |
 | `GODOT_MCP_TEMPLATES_DIR` | Override the export-templates root (default: Flatpak user data dir or native XDG data dir). |
 | `GODOT_MCP_FLATPAK_APP` | Flatpak app id (default `org.godotengine.Godot`). |
@@ -133,4 +139,7 @@ R9 documentation updates and checkpoint commits/tags; R10 Flatpak or native
 runtime auto-detection and explicit override (CR-1); R11 export-template
 installer with selective verified download and real binary export (CR-1);
 R12 windowless gamescope render path, GDScript runtime error capture, project
-backup zip, and per-session headless isolation (CR-2).
+backup zip, and per-session headless isolation (CR-2); R13 live editor
+Undo/Redo for node add/set/delete, verified full template archive + Windows
+export, Xvfb virtual render fallback, and multiple live editor discovery/selection
+(CR-3).

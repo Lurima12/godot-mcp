@@ -14,7 +14,7 @@ import httpx2
 import pytest
 from mcp import Client
 
-from godot_mcp.bridge import BridgeClient, probe_live
+from godot_mcp.bridge import BridgeClient, probe_live, probe_live_instances, read_live_infos, select_live
 from godot_mcp.config import Config
 from godot_mcp.errors import GodotMcpError
 from godot_mcp.files import atomic_write_json, atomic_write_text
@@ -169,6 +169,40 @@ def test_probe_live_requires_matching_ping_and_secure_token(tmp_path, fake_bridg
         assert probe_live(cfg) is None
     atomic_write_json(cfg.live_info_path, {"service": "other", "mode": "live", "port": 1})
     assert probe_live(cfg) is None
+
+
+def test_multiple_live_editors_discovery_and_selection(tmp_path, fake_bridge):
+    token, factory = fake_bridge
+    cfg = Config(config_dir=tmp_path / "cfg")
+    atomic_write_text(cfg.live_token_path, token + "\n", mode=0o600)
+    with factory() as first, factory() as second:
+        atomic_write_json(
+            cfg.config_dir / "live-101.json",
+            {"service": "godot-mcp", "mode": "live", "port": first.port, "pid": 101, "project_path": "/tmp/projA", "project_name": "A"},
+        )
+        atomic_write_json(
+            cfg.config_dir / "live-102.json",
+            {"service": "godot-mcp", "mode": "live", "port": second.port, "pid": 102, "project_path": "/tmp/projB", "project_name": "B"},
+        )
+        # Legacy live.json must be ignored while per-pid discovery files exist.
+        atomic_write_json(
+            cfg.live_info_path,
+            {"service": "godot-mcp", "mode": "live", "port": 1, "pid": 1, "project_path": "/tmp/legacy", "project_name": "Legacy"},
+        )
+        infos = read_live_infos(cfg)
+        assert {info.port for info in infos} == {first.port, second.port}
+        probes = probe_live_instances(cfg)
+        assert {probe.info.port for probe in probes} == {first.port, second.port}
+        with pytest.raises(GodotMcpError) as excinfo:
+            select_live(cfg)
+        assert excinfo.value.code == "multiple_live_editors"
+        assert set(excinfo.value.details["projects"]) == {"/tmp/projA", "/tmp/projB"}
+        chosen = select_live(Config(config_dir=cfg.config_dir, live_project="/tmp/projB"))
+        assert chosen is not None and chosen.info.port == second.port
+        assert select_live(Config(config_dir=cfg.config_dir, live_project="/tmp/projC")) is None
+    # Stale per-pid files fall through without falling back to the legacy file when they still parse.
+    assert probe_live_instances(cfg) == []
+    assert read_live_infos(cfg)[0].project_path == "/tmp/projA"
 
 
 def test_http_helpers(tmp_path, monkeypatch):

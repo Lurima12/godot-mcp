@@ -5,6 +5,7 @@ extends RefCounted
 var mode: String = "headless"
 var current_root: Node = null
 var current_scene_path: String = ""
+var _undo_keep: Array = []
 
 
 class _McpLogCapture extends Logger:
@@ -382,7 +383,7 @@ func _coerce_value(current, raw) -> Dictionary:
 			return {"ok": false, "message": "unsupported property conversion from JSON"}
 
 
-func _apply_properties(root: Node, node: Node, props: Dictionary) -> Dictionary:
+func _prepare_properties(node: Node, props: Dictionary) -> Dictionary:
 	if typeof(props) != TYPE_DICTIONARY:
 		return _fail("invalid_params", "properties must be an object")
 	var allowed = _editable_props(node)
@@ -396,6 +397,8 @@ func _apply_properties(root: Node, node: Node, props: Dictionary) -> Dictionary:
 		new_name = str(props["name"]).strip_edges().validate_node_name()
 		if new_name == "" or new_name == "." or new_name == "..":
 			return _fail("invalid_property_value", "Property 'name': invalid node name")
+	var changes = {}
+	var old_values = {}
 	for key in props.keys():
 		var key_s = str(key)
 		if key_s == "name":
@@ -404,10 +407,58 @@ func _apply_properties(root: Node, node: Node, props: Dictionary) -> Dictionary:
 		var converted = _coerce_value(current, props[key])
 		if not converted.get("ok", false):
 			return _fail("invalid_property_value", "Property '%s': %s" % [key_s, str(converted.get("message", "invalid value"))])
-		node.set(key_s, converted.get("value"))
-	if props.has("name"):
+		changes[key_s] = converted.get("value")
+		old_values[key_s] = current
+	return {
+		"ok": true,
+		"changes": changes,
+		"old_values": old_values,
+		"new_name": new_name if props.has("name") else null,
+		"old_name": str(node.name),
+	}
+
+
+func _apply_prepared(node: Node, changes: Dictionary, new_name) -> void:
+	for key in changes.keys():
+		node.set(str(key), changes[key])
+	if new_name is String:
 		node.name = new_name
+
+
+func _apply_properties(_root: Node, node: Node, props: Dictionary) -> Dictionary:
+	var prepared = _prepare_properties(node, props)
+	if not prepared.get("ok", false):
+		return prepared
+	_apply_prepared(node, prepared["changes"], prepared.get("new_name"))
 	return {"ok": true}
+
+
+# Live-mode UndoRedo callbacks (called through EditorUndoRedoManager do/undo methods).
+func _undo_add_node(parent: Node, node: Node, root: Node, index: int) -> void:
+	if not is_instance_valid(parent) or not is_instance_valid(node):
+		return
+	if node.get_parent() != null:
+		node.get_parent().remove_child(node)
+	parent.add_child(node, true)
+	var count = parent.get_child_count()
+	if index >= 0 and index < count - 1:
+		parent.move_child(node, index)
+	if is_instance_valid(root):
+		node.owner = root
+
+
+func _undo_remove_node(parent: Node, node: Node) -> void:
+	if is_instance_valid(parent) and is_instance_valid(node) and node.get_parent() == parent:
+		parent.remove_child(node)
+
+
+func _undo_apply_changes(node: Node, changes: Dictionary, new_name) -> void:
+	if not is_instance_valid(node):
+		return
+	for key in changes.keys():
+		node.set(str(key), changes[key])
+	if new_name is String:
+		node.name = new_name
 
 
 func _build_tree(root: Node, node: Node, depth: int) -> Dictionary:
@@ -586,19 +637,28 @@ func _node_add(params: Dictionary) -> Dictionary:
 	if wanted == "":
 		wanted = node_type
 	node.name = wanted
-	parent.add_child(node, true)
-	node.owner = root
 	var props = params.get("properties", {})
 	if typeof(props) != TYPE_DICTIONARY:
-		parent.remove_child(node)
-		node.queue_free()
+		node.free()
 		return _fail("invalid_params", "properties must be an object")
 	if not props.is_empty():
-		var applied = _apply_properties(root, node, props)
-		if not applied.get("ok", false):
-			parent.remove_child(node)
-			node.queue_free()
-			return applied
+		var prepared = _prepare_properties(node, props)
+		if not prepared.get("ok", false):
+			node.free()
+			return prepared
+		_apply_prepared(node, prepared["changes"], prepared.get("new_name"))
+	if mode == "live":
+		var index = parent.get_child_count()
+		var undo = EditorInterface.get_editor_undo_redo()
+		undo.create_action("MCP: Add %s" % node_type, UndoRedo.MERGE_DISABLE, root)
+		undo.add_do_method(self, "_undo_add_node", parent, node, root, index)
+		undo.add_undo_method(self, "_undo_remove_node", parent, node)
+		undo.commit_action()
+		_undo_keep.append(node)
+		_mark_dirty()
+		return _ok(_node_summary(root, node))
+	parent.add_child(node, true)
+	node.owner = root
 	_mark_dirty()
 	return _ok(_node_summary(root, node))
 
@@ -613,9 +673,17 @@ func _node_set(params: Dictionary) -> Dictionary:
 	var props = params.get("properties", {})
 	if typeof(props) != TYPE_DICTIONARY or props.is_empty():
 		return _fail("invalid_params", "properties must be a non-empty object")
-	var applied = _apply_properties(root, node, props)
-	if not applied.get("ok", false):
-		return applied
+	var prepared = _prepare_properties(node, props)
+	if not prepared.get("ok", false):
+		return prepared
+	if mode == "live":
+		var undo = EditorInterface.get_editor_undo_redo()
+		undo.create_action("MCP: Set Node Properties", UndoRedo.MERGE_DISABLE, root)
+		undo.add_do_method(self, "_undo_apply_changes", node, prepared["changes"], prepared.get("new_name"))
+		undo.add_undo_method(self, "_undo_apply_changes", node, prepared["old_values"], prepared.get("old_name"))
+		undo.commit_action()
+	else:
+		_apply_prepared(node, prepared["changes"], prepared.get("new_name"))
 	_mark_dirty()
 	var item = _node_summary(root, node)
 	var changed = {}
@@ -638,6 +706,16 @@ func _node_delete(params: Dictionary) -> Dictionary:
 	var parent = node.get_parent()
 	if parent == null:
 		return _fail("cannot_delete_root", "Node has no parent")
+	if mode == "live":
+		var index = node.get_index()
+		var undo = EditorInterface.get_editor_undo_redo()
+		undo.create_action("MCP: Delete %s" % str(node.name), UndoRedo.MERGE_DISABLE, root)
+		undo.add_do_method(self, "_undo_remove_node", parent, node)
+		undo.add_undo_method(self, "_undo_add_node", parent, node, root, index)
+		undo.commit_action()
+		_undo_keep.append(node)
+		_mark_dirty()
+		return _ok({"deleted": path})
 	parent.remove_child(node)
 	node.queue_free()
 	_mark_dirty()

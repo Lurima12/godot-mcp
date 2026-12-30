@@ -66,10 +66,10 @@ Things you can ask your assistant:
   [Export templates](#export-templates) below). A pack-only export (`.pck`)
   works without templates.
 - For rendering: a desktop display (a short-lived window is used), or
-  [`gamescope`](https://github.com/ValveSoftware/gamescope) on the host for
-  windowless rendering. With gamescope, `display="auto"` uses its headless
-  backend + Xwayland when no desktop display is present, and
-  `display="virtual"` forces it even on a desktop.
+  [`gamescope`](https://github.com/ValveSoftware/gamescope) / `Xvfb` on the host
+  for windowless rendering. `display="auto"` picks window → gamescope → Xvfb
+  when no desktop display is present; `display="virtual"` forces a virtual
+  display even on a desktop (gamescope preferred, Xvfb fallback).
 
 This repository is private. Sign in to GitHub once with `gh auth login`
 (choose HTTPS) so `uvx`, `pipx`, and `git` can read it.
@@ -256,13 +256,18 @@ godot-mcp serve --transport http --host 127.0.0.1 --port 8765
   runtime GDScript errors from `godot_execute_script` are reported in the tool
   result (`script_compile_failed` or the `errors` array); infinite loops still
   hang Godot.
-- **Use backups.** `godot_backup_project` zips project files (excluding
-  `.godot/`, `.git/`, `node_modules/`) into
-  `~/.config/godot-mcp/backups/projects/`. It complements, not replaces, git.
-- **Concurrent MCP servers:** headless sessions use per-session token/port/ready
-  files, so two server processes can share one config folder. The live editor
-  plugin has a single discovery file per config folder, so run one live bridge
-  per config dir.
+- **Undo + backups.** In live mode, `godot_add_node`, `godot_set_node_properties`,
+  and `godot_delete_node` create Godot editor Undo/Redo steps (one per call;
+  Ctrl+Z reverts them). Multi-call grouping is not implemented, and scene/script
+  saves or `godot_execute_script` are not undo steps. Use `godot_backup_project`
+  (zips project files, excluding `.godot/`, `.git/`, `node_modules/`, into
+  `~/.config/godot-mcp/backups/projects/`) or git for large changes.
+- **Concurrent MCP servers / editors:** headless sessions use per-session
+  token/port/ready files, so multiple server processes can share one config
+  folder. The live plugin writes `live-<pid>.json` per editor; when several
+  editors answer, select one with `GODOT_MCP_LIVE_PROJECT=/path/to/project`
+  (or `--live-project`), otherwise the tool returns `multiple_live_editors`
+  instead of guessing.
 - **Tokens are passwords.** Bridge traffic stays on `127.0.0.1`,
   `~/.config/godot-mcp/live.token` is mode `600`, and HTTP always requires a
   bearer token. Never commit or paste tokens, and use TLS for remote access.
@@ -281,11 +286,12 @@ godot-mcp serve --transport http --host 127.0.0.1 --port 8765
 | Live bridge is not detected (`live_bridge_unavailable`) | Run `godot-mcp install-bridge --project <your-project>` and **restart** Godot. Look for `godot-mcp live bridge listening` in the editor Output panel. `godot-mcp doctor` shows whether the live bridge answers. |
 | `project_mismatch` | Your Godot editor has a different project open than the path requested. Open that project in Godot, or ask the assistant to use `backend="headless"`. |
 | Headless project will not start | Check `~/.config/godot-mcp/headless.log`. Make sure the project folder contains `project.godot` and is under your home directory. |
-| Render fails | On a desktop, `display="auto"` opens a brief Godot window; on a headless server install `gamescope` so `auto` uses the headless virtual display (or pass `display="virtual"`). In Flatpak mode the output path must be under your home directory. Check the error text for Godot's message; `no_display_available` / `virtual_display_unavailable` point to the display setup. |
+| Render fails | On a desktop, `display="auto"` opens a brief Godot window; on a headless server install `gamescope` or `Xvfb` so `auto` uses a virtual display (or pass `display="virtual"`). In Flatpak mode the output path must be under your home directory. Check the error text for Godot's message; `no_display_available` / `virtual_display_unavailable` point to the display setup. |
 | Export fails with "No export template found" | Run `godot-mcp install-templates --platform linux` (or your target platform), or install templates in Godot via `Editor > Manage Export Templates`; the project also needs a preset in `export_presets.cfg` (`Project > Export`). Or ask the assistant for a **pack-only** export (`pack_only=true`), which produces a `.pck` without templates. |
 | `install-templates` fails to detect or download | Check `godot-mcp doctor` runtime. Root causes: network/proxy issues, unsupported pre-release version (use `--archive`), no disk space, or checksum mismatch for `--platform all` (retry; do not use unverified archives). Selective mode needs a server that supports HTTP Range (GitHub's release asset host does). |
 | GDScript compile failed | The dynamic script has a syntax error. The message includes Godot's error text and code. Runtime errors are returned in the `errors` array of the result. In live mode, methods on attached non-`@tool` scripts do not run inside the editor. |
-| I want to undo a big AI edit | `godot_backup_project` zips the project before changes; restore by unzipping. Live bridge node edits are not added to Godot's Undo/Redo stack. |
+| I want to undo a big AI edit | Live node add/set/delete are Undo/Redo steps in the Godot editor (one per call). For larger changes use `godot_backup_project` (zip) or git before changes. |
+| Several Godot editors are open and the tool reports `multiple_live_editors` | Set `GODOT_MCP_LIVE_PROJECT=/path/to/project` (or `godot-mcp serve --live-project /path`) to select one, or use `backend="headless"`. |
 | Token permission error | Run `godot-mcp install-bridge --project <your-project>` to repair `live.token`, or `chmod 600 ~/.config/godot-mcp/http.token`. |
 | HTTP client gets `401 Unauthorized` | Send `Authorization: Bearer <token>`, using the token from `~/.config/godot-mcp/http.token` (or `GODOT_MCP_HTTP_TOKEN`). |
 | Anything else | Run `godot-mcp doctor` and include its output (no secrets) in a bug report. |

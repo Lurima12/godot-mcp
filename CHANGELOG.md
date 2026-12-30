@@ -6,11 +6,50 @@ SemVer and documentation/checkpoint entries use ISO dates.
 
 ## [Unreleased]
 
-### Documentation
-- 2026-12-29: Recorded the remaining limitations and the 2026-12-30 backlog
-  (G-1 live editor undo, G-2 full templates archive + non-Linux exports, G-3
-  gamescope-free virtual render, G-4 multiple live editors) in `PROGRESS.md`,
-  `docs/DEVELOPMENT.md`, and the README. No code or behavior changes.
+## [0.4.0] - 2026-12-30
+
+### Added (2026-12-30 backlog, G-1–G-4)
+- **G-1 live editor Undo/Redo:** live `node.add` / `node.set` / `node.delete`
+  now use `EditorInterface.get_editor_undo_redo()` actions (`MCP: ...`) with
+  do/undo methods on the bridge actions object. Validation stays atomic before
+  actions are created; non-live behavior is unchanged. Live integration test
+  verifies undo/redo of add, delete, and set (old/new transform + visibility)
+  and keeps using the bridge afterwards. Nodes involved in add/delete are kept
+  alive in `_undo_keep` so redo works.
+- **G-2 full templates + non-Linux export verified:** real
+  `install-templates --platform all --force` downloaded the official 1.35 GB
+  `Godot_v4.8-stable_export_templates.tpz`, verified its SHA-512 against
+  `SHA512-SUMS.txt` (`1a9f1180…e307`), extracted all 36 template files (2.0 GB)
+  into the Flatpak user templates folder. Integration test now also exports a
+  Windows Desktop preset on Linux and verifies a real PE executable (`MZ`,
+  >1 MB) alongside the Linux ELF.
+- **G-3 Xvfb virtual display fallback:** `godot_render_scene(display="virtual")`
+  now prefers gamescope, and falls back to a host `Xvfb` when gamescope is
+  absent (`--backend headless` equivalent: private `:90–:199` display,
+  `-screen 0 WxHx24 -nolisten tcp`, host `DISPLAY` set and Flatpak launched with
+  `--env=DISPLAY=:N`, Xvfb killed afterwards). Verified with an extracted
+  Ubuntu Xvfb 21.1.22 binary and no gamescope on PATH: Flatpak Godot 4.8
+  rendered a 160×90 PNG (`display: "xvfb"`, llvmpipe Vulkan) with no host
+  DISPLAY/WAYLAND. `auto` now picks window → gamescope → Xvfb → clear error.
+- **G-4 multiple live Godot editors:** plugin writes `live-<pid>.json` plus the
+  legacy `live.json`; server scans per-pid files first and ignores legacy when
+  present. `probe_live_instances`/`select_live` select by
+  `GODOT_MCP_LIVE_PROJECT` (`--live-project`) or raise `multiple_live_editors`
+  with the open projects; `open_project` targets the matching editor. `doctor`
+  lists all instances. Unit test covers two live servers, ambiguity error,
+  selection, stale files; existing single live integration test still passes.
+- Tests: 27 unit + 3 integration (30 total), all passing on 2026-12-30.
+
+### Known limitations (0.4.0)
+- Non-Linux export verified for Windows x86_64 only; macOS/Web/Android/iOS
+  presets use the same documented mechanism but were not exported.
+- Multiple live Godot editors selection is unit-tested; a two-editor live GUI
+  integration test was not run. Cross-project `auto` still rejects a single
+  live editor if it has a different project open.
+- Multi-step UndoRedo grouping of several tool calls is not implemented; each
+  live node call is one undo step; script/scene save operations are not undo
+  steps. `_undo_keep` retains nodes involved in undoable add/delete until the
+  plugin unloads.
 
 ## [0.3.0] - 2026-12-29
 

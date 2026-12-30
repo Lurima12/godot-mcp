@@ -14,7 +14,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from .bridge import BridgeClient, LiveProbe, normalize_backend, probe_live
+from .bridge import BridgeClient, LiveProbe, normalize_backend, probe_live_instances, select_live
 from .config import SERVICE_NAME, Config
 from .errors import GodotMcpError
 from .files import (
@@ -299,7 +299,7 @@ class BackendManager:
         with self._lock:
             requested = self._requested(backend)
             if requested in ("auto", "live"):
-                probe = probe_live(self.config)
+                probe = select_live(self.config)
                 if probe is not None:
                     return ResolvedBackend("live", probe.client, project_root(probe.info.project_path), probe)
                 if requested == "live":
@@ -331,7 +331,7 @@ class BackendManager:
                     hint="Use backend='headless' (or 'auto' without an editor open), then open the project in Godot.",
                 )
             if requested == "auto":
-                probe = probe_live(self.config)
+                probe = select_live(self.config)
                 if probe is not None and project_root(probe.info.project_path) != target:
                     raise self._project_mismatch(project_root(probe.info.project_path), target)
             target.mkdir(parents=True, exist_ok=True)
@@ -349,12 +349,13 @@ class BackendManager:
             requested = self._requested(backend)
             if requested == "headless":
                 return self._ensure_headless_locked(target)
-            probe = probe_live(self.config)
-            if probe is not None:
-                live_project = project_root(probe.info.project_path)
-                if live_project != target:
-                    raise self._project_mismatch(live_project, target)
-                return ResolvedBackend("live", probe.client, live_project, probe)
+            probes = probe_live_instances(self.config)
+            for probe in probes:
+                if project_root(probe.info.project_path) == target:
+                    return ResolvedBackend("live", probe.client, target, probe)
+            if probes:
+                # At least one live editor is reachable, but none has the requested project open.
+                raise self._project_mismatch(project_root(probes[0].info.project_path), target)
             if requested == "live":
                 raise GodotMcpError("live_bridge_unavailable", "No live Godot editor bridge is answering.", hint=LIVE_ERROR_HINT)
             return self._ensure_headless_locked(target)

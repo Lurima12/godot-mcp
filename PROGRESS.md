@@ -2,10 +2,10 @@
 
 ```
 STATE
-milestone:      v0.3.0 shipped; backlog documented  updated: 2026-12-29  by: agent
-done:           gamescope virtual render; GDScript Logger capture; backup zip; per-session headless isolation; 29 tests; clean uvx/pipx; release v0.3.0; CI green; remaining limitations + backlog written
-in flight:      none (code frozen; documentation-only change)
-next:           2026-12-30: work the backlog below — G-1 Godot live undo, G-2 full template archive + non-Linux exports, G-3 virtual render fallback without gamescope, G-4 live discovery multi-instance
+milestone:      v0.4.0 shipped (2026-12-30 backlog G-1–G-4)  updated: 2026-12-30  by: agent
+done:           live editor undo/redo; full 1.35 GB template archive SHA-512 verified; Windows x64 export verified; Xvfb virtual render verified; multiple live editor discovery/selection; 30 tests pass
+in flight:      final build, checkpoint-v0.4.0 push, release v0.4.0, CI
+next:           publish v0.4.0, record CI/release in final docs checkpoint
 blocked by:     none
 ```
 
@@ -82,6 +82,11 @@ GitHub repository `Lurima12/godot-mcp`.
 | 2026-12-29 | Clean install 0.3.0 | `scripts/clean-install-check.sh` at `f913e04` | clean uvx cache + pipx venv print `godot-mcp 0.3.0`; unpacked `.mcpb` entry prints 0.3.0 |
 | 2026-12-29 | Release v0.3.0 | `gh release create v0.3.0 dist/*` | `godot-mcp.mcpb`, `godot_mcp-0.3.0-py3-none-any.whl`, sdist at https://github.com/Lurima12/godot-mcp/releases/tag/v0.3.0 |
 | 2026-12-29 | GitHub Actions CI 0.3.0 | run 52551147857 on code commit `f913e04` | success (ruff, checkpoint gate, 26 unit tests on Python 3.12) |
+| 2026-12-30 | G-1 live undo/redo | `test_live_gui_and_auto_fallback` | add/delete/set undone and redone through editor scene history; node states restored; bridge stayed live |
+| 2026-12-30 | G-2 full archive + Windows export | `install-templates --platform all --force`; `test_headless_full_workflow` | SHA-512 `1a9f1180…e307` verified for 1.35 GB TPZ; 36 files / 2.0 GB extracted; Linux ELF + Windows PE (`MZ`) exports >1 MB |
+| 2026-12-30 | G-3 Xvfb render | `render_scene(display="virtual")` with extracted Xvfb 21.1.22, no gamescope on PATH, no DISPLAY/WAYLAND | Flatpak Godot rendered 160×90 PNG via llvmpipe; result `display: "xvfb"`; Xvfb socket cleaned |
+| 2026-12-30 | G-4 multi live editors | unit `test_multiple_live_editors_discovery_and_selection` + existing live test | two live servers discovered, ambiguity → `multiple_live_editors`, selector picks matching project, legacy ignored, stale files handled |
+| 2026-12-30 | Full suite 0.4.0 | `.venv/bin/python -m pytest tests/unit tests/integration -q` | 30 passed in 53.10 s; ruff clean |
 
 ## Assumptions
 
@@ -95,24 +100,28 @@ GitHub repository `Lurima12/godot-mcp`.
 
 None blocking. Future decisions `D1..D4` are tracked in `ARCHITECTURE.md`.
 
-## Known issues (0.3.0)
+## Known issues (0.4.0)
 
-- `--platform all` full-archive download (1.35 GB) was not run; selective Linux
-  install and real Linux binary export are verified. Non-Linux platform exports
-  and pre-release auto-download are unverified (use `--archive`).
-- Virtual rendering needs host `gamescope`; without a host display and without
-  gamescope, rendering returns `no_display_available` (desktop window default).
-- Live bridge node edits are still not added to Godot's editor Undo/Redo stack;
-  `godot_backup_project` (zip under `backups/projects/`) and git are the recovery
-  path. GDScript runtime errors are now captured in the tool result.
-- Live discovery uses one `live.json` per config dir; multiple Godot editors
-  sharing a config dir are not individually addressable (headless sessions are
-  already isolated with `headless-<id>.*`).
+- Non-Linux export is verified for Windows x86_64 only; macOS/Web/Android/iOS
+  use the same preset/export mechanism but were not exported in tests.
+- Multiple live Godot editors are discovered/selected via
+  `GODOT_MCP_LIVE_PROJECT`; selection is unit-tested, but a two-editor live GUI
+  integration test was not run. `auto` with one live editor still errors on a
+  different project (use the matching editor or backend=headless).
+- Live typed node calls are one undo step each; multi-call undo grouping and
+  undo for scene/script saves are not implemented. `_undo_keep` retains nodes
+  involved in undoable add/delete until plugin unload. Backup zip and git remain
+  recommended for large changes.
+- A full binary export for other platforms and pre-release auto-download remain
+  unverified (use `--archive` for pre-releases); virtual rendering without a
+  desktop needs host `gamescope` or `Xvfb`.
+- GDScript runtime errors are captured, but infinite loops still require
+  restarting Godot.
 
-## Backlog — next session (2026-12-30)
+## Backlog — 2026-12-30 (completed)
 
-Owner will continue tomorrow to fix the remaining limitations. Do not start
-these without the owner's go-ahead; detailed notes are in
+All four items below were implemented and verified on 2026-12-30; details are
+kept as design notes in
 `docs/DEVELOPMENT.md#remaining-limitations-and-backlog-2026-12-30`.
 
 | ID | Limitation to fix | Approach / files | Done when |

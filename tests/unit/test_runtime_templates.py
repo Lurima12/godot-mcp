@@ -169,7 +169,14 @@ def test_render_display_selection(monkeypatch):
     with pytest.raises(GodotMcpError) as excinfo:
         _resolve_render_display("auto")
     assert excinfo.value.code == "no_display_available"
-    monkeypatch.setattr("godot_mcp.operations.shutil.which", lambda name: "/usr/bin/gamescope")
+    # Xvfb-only host: virtual/auto fall back to Xvfb when gamescope is absent.
+    monkeypatch.setattr("godot_mcp.operations.shutil.which", lambda name: "/usr/bin/Xvfb" if name == "Xvfb" else None)
+    assert _resolve_render_display("auto") == "xvfb"
+    assert _resolve_render_display("virtual") == "xvfb"
+    monkeypatch.setattr(
+        "godot_mcp.operations.shutil.which",
+        lambda name: "/usr/bin/gamescope" if name == "gamescope" else ("/usr/bin/Xvfb" if name == "Xvfb" else None),
+    )
     assert _resolve_render_display("auto") == "virtual"
     assert _resolve_render_display("virtual") == "virtual"
     with pytest.raises(GodotMcpError) as excinfo:

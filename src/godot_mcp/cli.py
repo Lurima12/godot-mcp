@@ -37,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--backend", choices=BACKENDS, help="Override GODOT_MCP_BACKEND for this run.")
     serve.add_argument("--runtime", choices=RUNTIMES, help="Override GODOT_MCP_RUNTIME for this run (auto, flatpak, native).")
     serve.add_argument("--project", help="Override GODOT_MCP_PROJECT for this run.")
+    serve.add_argument("--live-project", help="Choose one live editor when several share a config dir (GODOT_MCP_LIVE_PROJECT).")
 
     install = sub.add_parser("install-bridge", help="Install and enable the live editor plugin in a Godot project.")
     install.add_argument("--project", required=True, help="Path to the Godot project directory (contains project.godot).")
@@ -68,6 +69,8 @@ def _run_serve(args: argparse.Namespace) -> int:
         os.environ["GODOT_MCP_RUNTIME"] = args.runtime
     if args.project:
         os.environ["GODOT_MCP_PROJECT"] = args.project
+    if getattr(args, "live_project", None):
+        os.environ["GODOT_MCP_LIVE_PROJECT"] = args.live_project
     config = Config.from_env()
     server = create_server(config)
     if args.transport == "stdio":

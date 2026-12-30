@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "godot-mcp",
   "display_name": "Godot MCP",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Control Godot 4.8 (Flatpak) from an AI assistant: scenes, nodes, scripts, assets, run, render, export, and GDScript fallback, with headless and live editor modes.",
   "author": {
     "name": "Lurima12",
